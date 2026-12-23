@@ -72,7 +72,7 @@
       <h1>Exclusão de Conta e Dados — Xadrez Mundial</h1>
       <div class="meta">
         Aplicativo: <strong>Xadrez Mundial</strong> (Web &amp; Android • <code>com.aistudio.xadrezmundial.qrzvkp</code>) &bull;
-        Suporte LGPD/GDPR: <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
+        Suporte LGPD/GDPR: <a data-contact-email="link" href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
       </div>
       <p>
         Esta página descreve como solicitar a exclusão definitiva da sua conta e dos dados associados no
@@ -96,11 +96,12 @@
         solicitação usando o endereço de e-mail vinculado à sua conta Google:
       </p>
       <a class="cta-btn"
+         data-contact-email="cta"
          href="mailto:estefanio.escolar@gmail.com?subject=Solicita%C3%A7%C3%A3o%20de%20Exclus%C3%A3o%20de%20Conta%20-%20Xadrez%20Mundial&body=Ol%C3%A1%2C%0A%0ASolicito%20a%20exclus%C3%A3o%20definitiva%20da%20minha%20conta%20e%20dos%20meus%20dados%20pessoais%20no%20aplicativo%20Xadrez%20Mundial%20(com.aistudio.xadrezmundial.qrzvkp).%0A%0AE-mail%20da%20conta%20Google%3A%20%0ANome%20de%20exibi%C3%A7%C3%A3o%20no%20app%20(opcional)%3A%20">
         Solicitar Exclusão por E-mail
       </a>
       <p style="margin-top: 10px; font-size: 0.92rem;">
-        Ou envie diretamente para <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
+        Ou envie diretamente para <a data-contact-email="link" href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
         com o assunto <em>"Solicitação de Exclusão de Conta - Xadrez Mundial"</em>. As solicitações por
         e-mail são processadas em até 7 dias úteis.
       </p>
@@ -124,5 +125,30 @@
       </ul>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var fromParam = (params.get('email') || '').trim();
+        var fromStorage = (localStorage.getItem('xadrez_mundial_contact_email_v1') || '').trim();
+        var email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromParam)
+          ? fromParam
+          : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromStorage)
+          ? fromStorage
+          : '';
+        if (!email) return;
+        document.querySelectorAll('[data-contact-email="link"]').forEach(function (el) {
+          el.textContent = email;
+          el.setAttribute('href', 'mailto:' + email);
+        });
+        document.querySelectorAll('[data-contact-email="cta"]').forEach(function (el) {
+          var currentHref = el.getAttribute('href') || '';
+          var queryIdx = currentHref.indexOf('?');
+          var query = queryIdx >= 0 ? currentHref.slice(queryIdx) : '';
+          el.setAttribute('href', 'mailto:' + email + query);
+        });
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>

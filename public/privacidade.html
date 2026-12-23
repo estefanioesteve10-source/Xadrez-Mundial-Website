@@ -53,7 +53,7 @@
       <h1>Política de Privacidade — Xadrez Mundial</h1>
       <div class="meta">
         Aplicativo: <strong>Xadrez Mundial</strong> (Web &amp; Android • <code>com.aistudio.xadrezmundial.qrzvkp</code>) &bull;
-        Contato oficial (LGPD/GDPR): <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a> &bull;
+        Contato oficial (LGPD/GDPR): <a data-contact-email="link" href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a> &bull;
         Atualizado em: 2026
       </div>
 
@@ -131,7 +131,7 @@
       <p>
         Caso tenha desinstalado o aplicativo ou precise de assistência, consulte nossa página dedicada de
         <a href="./excluir-conta.html">Exclusão de Conta e Dados</a> ou envie um e-mail para
-        <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>.
+        <a data-contact-email="link" href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>.
       </p>
 
       <h2>6. Privacidade de Crianças</h2>
@@ -144,9 +144,28 @@
       <h2>7. Contato</h2>
       <p>
         Para dúvidas, solicitações de acesso, correção ou exclusão de dados (LGPD / GDPR):<br />
-        <strong>E-mail:</strong> <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
+        <strong>E-mail:</strong> <a data-contact-email="link" href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
       </p>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var fromParam = (params.get('email') || '').trim();
+        var fromStorage = (localStorage.getItem('xadrez_mundial_contact_email_v1') || '').trim();
+        var email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromParam)
+          ? fromParam
+          : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromStorage)
+          ? fromStorage
+          : '';
+        if (!email) return;
+        document.querySelectorAll('[data-contact-email="link"]').forEach(function (el) {
+          el.textContent = email;
+          el.setAttribute('href', 'mailto:' + email);
+        });
+      } catch (_) {}
+    })();
+  </script>
 </body>
 </html>

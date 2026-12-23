@@ -19,6 +19,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { CountryFlag } from '../components/CountryFlag';
 import { StripeEmbeddedForm } from '../components/StripeEmbeddedForm';
 import { useI18n } from '../i18n';
+import { UserEntitlements } from '../data/entitlements';
 import {
   ClubSubscription,
   CoinExchangeRates,
@@ -46,6 +47,7 @@ export function WalletScreen({
   wagers,
   payments,
   subscription,
+  entitlements,
   platformConfig,
   coinExchangeRates = DEFAULT_COIN_EXCHANGE_RATES,
   myWinnerRecord,
@@ -69,6 +71,7 @@ export function WalletScreen({
   wagers: MatchWager[];
   payments: PaymentTransaction[];
   subscription: ClubSubscription | null;
+  entitlements?: UserEntitlements;
   platformConfig: PlatformConfig;
   coinExchangeRates?: CoinExchangeRates;
   myWinnerRecord: LeagueWinnerRecord | null;
@@ -660,6 +663,39 @@ export function WalletScreen({
       {/* TAB 3: CLUBE VIP & DONATIONS */}
       {tab === 'CLUB' && (
         <div className="space-y-6">
+          {entitlements?.source === 'global_override' && (
+            <div className="rounded-2xl border border-[var(--gold-accent)]/40 bg-[var(--gold-soft)] p-5 flex items-start gap-3">
+              <Shield className="w-6 h-6 text-[var(--gold-accent)] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm font-bold text-[var(--gold-accent)]">
+                  Acesso Premium Promocional / Temporário Ativo
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Todos os recursos do Clube Sem Anúncios e ligas exclusivas estão temporariamente
+                  liberados para todos os jogadores. Não é necessário efetuar pagamento neste momento.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {entitlements?.source === 'allowlist' && (
+            <div className="rounded-2xl border border-[var(--emerald-accent)]/40 bg-[var(--emerald-soft)] p-5 flex items-start gap-3">
+              <CheckCircle2 className="w-6 h-6 text-[var(--emerald-accent)] shrink-0 mt-0.5" />
+              <div>
+                <h3 className="text-sm font-bold text-[var(--emerald-accent)]">
+                  Acesso Premium Autorizado ({entitlements.grantType === 'manual_override' ? 'Override Manual' : 'Allowlist'})
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Sua conta possui acesso Premium completo sem anúncios liberado pela administração
+                  {entitlements.matchedNote ? ` (${entitlements.matchedNote})` : ''}
+                  {entitlements.expiresAtMs
+                    ? ` • Válido até ${new Date(entitlements.expiresAtMs).toLocaleDateString('pt-PT')}`
+                    : ''}.
+                </p>
+              </div>
+            </div>
+          )}
+
           {subscription?.status === 'ACTIVE' && (
             <div className="rounded-2xl border border-[var(--emerald-accent)]/40 bg-[var(--emerald-soft)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -684,6 +720,7 @@ export function WalletScreen({
             </div>
           )}
 
+          {entitlements?.source !== 'global_override' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[
               {
@@ -761,6 +798,7 @@ export function WalletScreen({
               );
             })}
           </div>
+          )}
 
           {/* Donations */}
           <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-charcoal)] p-5 space-y-3">

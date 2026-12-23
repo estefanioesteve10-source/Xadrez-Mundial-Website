@@ -5,6 +5,12 @@ import {
   verifyFirebaseIdToken,
   verifyStripeWebhookSignature
 } from "./auth.mjs";
+import {
+  createEntitlementStore,
+  getUserEntitlements,
+  isAdminIdentity,
+  SUBSCRIPTION_MODES
+} from "./entitlements.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const ALLOWED_STRIPE_CURRENCIES = new Set(["EUR", "BRL", "USD"]);
@@ -223,6 +229,9 @@ export function createPaymentServer(options = {}) {
     options.verifyIdTokenImpl ||
     ((token) => verifyFirebaseIdToken(token, config.firebaseProjectId, fetchImpl));
   const getAccessTokenImpl = options.getAccessTokenImpl || getGoogleAccessToken;
+  const entitlementStore = options.entitlementStore || createEntitlementStore();
+  const getUserSubscriptionImpl = options.getUserSubscriptionImpl || (async () => null);
+  const extraAdminEmails = Array.isArray(options.adminEmails) ? options.adminEmails : [];
 
   async function requireAuth(req, res) {
     const token = extractBearerToken(req);
@@ -236,6 +245,123 @@ export function createPaymentServer(options = {}) {
       sendJson(res, 401, { error: "Invalid or expired Firebase Auth token." }, config);
       return null;
     }
+  }
+
+  async function requireAdmin(req, res) {
+    const authUser = await requireAuth(req, res);
+    if (!authUser) return null;
+    if (!isAdminIdentity(authUser, extraAdminEmails)) {
+      sendJson(res, 403, { error: "Admin permission required." }, config);
+      return null;
+    }
+    return authUser;
+  }
+
+  async function handleGetMyEntitlements(req, res) {
+    const authUser = await requireAuth(req, res);
+    if (!authUser) return;
+    const snap = entitlementStore.getSnapshot();
+    const subscription = await getUserSubscriptionImpl(authUser).catch(() => null);
+    const entitlements = getUserEntitlements(authUser, {
+      config: snap.config,
+      allowlist: snap.allowlist,
+      subscription
+    });
+    sendJson(res, 200, entitlements, config);
+  }
+
+  async function handleAdminGetSubConfig(req, res) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const snap = entitlementStore.getSnapshot();
+    sendJson(
+      res,
+      200,
+      {
+        config: snap.config,
+        allowlist: snap.allowlist,
+        auditLog: snap.auditLog
+      },
+      config
+    );
+  }
+
+  async function handleAdminUpdateSubConfig(req, res) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    let body;
+    try {
+      const raw = await readRawBody(req);
+      body = JSON.parse(raw.toString("utf8"));
+    } catch (err) {
+      sendJson(res, err?.statusCode || 400, { error: "Invalid JSON body." }, config);
+      return;
+    }
+    if (body?.subscriptions_mode && !SUBSCRIPTION_MODES.has(body.subscriptions_mode)) {
+      sendJson(
+        res,
+        400,
+        { error: "Invalid subscriptions_mode. Expected enforced, free_for_all, or allowlist_only." },
+        config
+      );
+      return;
+    }
+    const result = entitlementStore.updateConfig(body || {}, admin);
+    sendJson(res, 200, result, config);
+  }
+
+  async function handleAdminUpsertAllowlist(req, res) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    let body;
+    try {
+      const raw = await readRawBody(req);
+      body = JSON.parse(raw.toString("utf8"));
+    } catch (err) {
+      sendJson(res, err?.statusCode || 400, { error: "Invalid JSON body." }, config);
+      return;
+    }
+    try {
+      const result = entitlementStore.upsertAllowlistEntry(body || {}, admin);
+      sendJson(res, 200, result, config);
+    } catch (err) {
+      sendJson(res, 400, { error: err?.message || "Invalid allowlist entry." }, config);
+    }
+  }
+
+  async function handleAdminDeleteAllowlist(req, res, entryId) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const result = entitlementStore.removeAllowlistEntry(entryId, admin);
+    if (!result) {
+      sendJson(res, 404, { error: "Allowlist entry not found." }, config);
+      return;
+    }
+    sendJson(res, 200, result, config);
+  }
+
+  async function handleAdminSimulateEntitlements(req, res) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    let body;
+    try {
+      const raw = await readRawBody(req);
+      body = JSON.parse(raw.toString("utf8"));
+    } catch (err) {
+      sendJson(res, err?.statusCode || 400, { error: "Invalid JSON body." }, config);
+      return;
+    }
+    const snap = entitlementStore.getSnapshot();
+    const targetUser = {
+      uid: typeof body?.uid === "string" ? body.uid.trim() : "",
+      email: typeof body?.email === "string" ? body.email.trim() : ""
+    };
+    const simulated = getUserEntitlements(targetUser, {
+      config: snap.config,
+      allowlist: snap.allowlist,
+      subscription: body?.subscription || null
+    });
+    sendJson(res, 200, { targetUser, entitlements: simulated }, config);
   }
 
   async function handleGooglePlayVerify(req, res) {
@@ -838,7 +964,7 @@ export function createPaymentServer(options = {}) {
     if (method === "OPTIONS" && config.allowedOrigin) {
       res.writeHead(204, {
         "Access-Control-Allow-Origin": config.allowedOrigin,
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
         "Access-Control-Allow-Headers": "Authorization, Content-Type",
         "Vary": "Origin"
       });
@@ -882,6 +1008,37 @@ export function createPaymentServer(options = {}) {
 
     if (method === "POST" && pathname === "/payments/stripe/webhook") {
       await handleStripeWebhook(req, res);
+      return;
+    }
+
+    if (method === "GET" && pathname === "/entitlements/me") {
+      await handleGetMyEntitlements(req, res);
+      return;
+    }
+
+    if (method === "GET" && pathname === "/admin/subscriptions/config") {
+      await handleAdminGetSubConfig(req, res);
+      return;
+    }
+
+    if (method === "PUT" && pathname === "/admin/subscriptions/config") {
+      await handleAdminUpdateSubConfig(req, res);
+      return;
+    }
+
+    if (method === "POST" && pathname === "/admin/subscriptions/allowlist") {
+      await handleAdminUpsertAllowlist(req, res);
+      return;
+    }
+
+    if (method === "DELETE" && pathname.startsWith("/admin/subscriptions/allowlist/")) {
+      const entryId = decodeURIComponent(pathname.slice("/admin/subscriptions/allowlist/".length));
+      await handleAdminDeleteAllowlist(req, res, entryId);
+      return;
+    }
+
+    if (method === "POST" && pathname === "/admin/subscriptions/simulate") {
+      await handleAdminSimulateEntitlements(req, res);
       return;
     }
 

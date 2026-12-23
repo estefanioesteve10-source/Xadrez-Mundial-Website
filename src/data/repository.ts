@@ -16,6 +16,14 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import { BOOTSTRAP_ADMIN_EMAILS, SUPPORT_EMAIL, db } from '../firebase/config';
+import {
+  DEFAULT_SUBSCRIPTION_ACCESS_CONFIG,
+  PremiumAllowlistEntry,
+  SubscriptionAccessAuditEntry,
+  SubscriptionAccessConfig,
+  SubscriptionAccessMode,
+  normalizeSubscriptionAccessConfig,
+} from './entitlements';
 import { saveCachedContactEmail } from './localStore';
 import { INITIAL_FEN } from '../chess/engine';
 import { findCountryByCode } from './countries';
@@ -3690,4 +3698,308 @@ export async function deleteOwnAccountData(uid: string): Promise<void> {
 
   // 4. Delete public player profile players/{uid}
   await deleteDoc(doc(db, 'players', uid));
+}
+
+// --- Admin Subscription Access Control, Allowlist & Audit ---
+
+function parsePlatformMirrorAccessConfig(raw: string): SubscriptionAccessConfig | null {
+  if (!raw || !raw.includes('mode=')) return null;
+  const parts = Object.fromEntries(
+    raw.split('|').map((kv) => {
+      const idx = kv.indexOf('=');
+      return idx > 0 ? [kv.slice(0, idx), kv.slice(idx + 1)] : [kv, ''];
+    })
+  );
+  return normalizeSubscriptionAccessConfig({
+    subscriptions_mode: parts.mode as SubscriptionAccessMode,
+    paywall_enabled: parts.paywall !== '0',
+    updatedByEmail: parts.by || '',
+  });
+}
+
+function mapAllowlistDoc(id: string, d: Record<string, unknown>): PremiumAllowlistEntry {
+  return {
+    id,
+    identifier: asStr(d.identifier, ''),
+    identifierType: asStr(d.identifierType, 'email') === 'uid' ? 'uid' : 'email',
+    note: asStr(d.note, ''),
+    expiresAtMs: asNum(d.expiresAtMs, 0),
+    active: asBool(d.active, true),
+    grantType: asStr(d.grantType, 'allowlist') === 'manual_override' ? 'manual_override' : 'allowlist',
+    createdBy: asStr(d.createdBy, ''),
+    createdByEmail: asStr(d.createdByEmail, ''),
+    createdAtMs: tsToMs(d.createdAt),
+    updatedAtMs: tsToMs(d.updatedAt),
+  };
+}
+
+function mapAuditDoc(id: string, d: Record<string, unknown>): SubscriptionAccessAuditEntry {
+  return {
+    id,
+    changedBy: asStr(d.changedBy, ''),
+    changedByEmail: asStr(d.changedByEmail, ''),
+    action: asStr(d.action, 'CONFIG_UPDATE'),
+    previousValue: asStr(d.previousValue, ''),
+    newValue: asStr(d.newValue, ''),
+    note: asStr(d.note, ''),
+    changedAtMs: tsToMs(d.changedAt),
+  };
+}
+
+export function observeSubscriptionAccessConfig(
+  onData: (cfg: SubscriptionAccessConfig) => void
+): Unsubscribe {
+  let primaryActive = false;
+  const unsubPrimary = onSnapshot(
+    doc(db, 'subscriptionAccessConfig', 'global'),
+    (snap) => {
+      if (snap.exists()) {
+        primaryActive = true;
+        const d = snap.data();
+        onData(
+          normalizeSubscriptionAccessConfig({
+            subscriptions_mode: asStr(d.subscriptions_mode, 'enforced') as SubscriptionAccessMode,
+            paywall_enabled: asBool(d.paywall_enabled, true),
+            updatedBy: asStr(d.updatedBy, ''),
+            updatedByEmail: asStr(d.updatedByEmail, ''),
+            updatedAtMs: tsToMs(d.updatedAt),
+          })
+        );
+      }
+    },
+    () => {
+      // Fallback to mirror if new firestore.rules not yet deployed
+    }
+  );
+
+  const unsubMirror = onSnapshot(
+    doc(db, 'platformConfig', 'subscription_access'),
+    (snap) => {
+      if (primaryActive) return;
+      if (snap.exists()) {
+        const parsed = parsePlatformMirrorAccessConfig(asStr(snap.data().localAccountHolder, ''));
+        if (parsed) {
+          onData({ ...parsed, updatedAtMs: tsToMs(snap.data().updatedAt) });
+          return;
+        }
+      }
+      onData({ ...DEFAULT_SUBSCRIPTION_ACCESS_CONFIG });
+    },
+    () => {
+      if (!primaryActive) onData({ ...DEFAULT_SUBSCRIPTION_ACCESS_CONFIG });
+    }
+  );
+
+  return () => {
+    unsubPrimary();
+    unsubMirror();
+  };
+}
+
+export function observePremiumAllowlist(
+  user: { uid: string; email?: string | null },
+  isAdmin: boolean,
+  onData: (entries: PremiumAllowlistEntry[]) => void
+): Unsubscribe {
+  if (isAdmin) {
+    return onSnapshot(
+      collection(db, 'premiumAllowlist'),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => mapAllowlistDoc(d.id, d.data()))
+          .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+        onData(list);
+      },
+      () => onData([])
+    );
+  }
+
+  const email = (user.email || '').trim().toLowerCase();
+  const byUid = new Map<string, PremiumAllowlistEntry>();
+  const byEmail = new Map<string, PremiumAllowlistEntry>();
+  const emit = () => {
+    const merged = new Map<string, PremiumAllowlistEntry>([...byUid, ...byEmail]);
+    onData(Array.from(merged.values()));
+  };
+
+  const unsubs: Unsubscribe[] = [
+    onSnapshot(
+      query(collection(db, 'premiumAllowlist'), where('identifier', '==', user.uid)),
+      (snap) => {
+        byUid.clear();
+        snap.docs.forEach((d) => byUid.set(d.id, mapAllowlistDoc(d.id, d.data())));
+        emit();
+      },
+      () => undefined
+    ),
+  ];
+
+  if (email) {
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'premiumAllowlist'), where('identifier', '==', email)),
+        (snap) => {
+          byEmail.clear();
+          snap.docs.forEach((d) => byEmail.set(d.id, mapAllowlistDoc(d.id, d.data())));
+          emit();
+        },
+        () => undefined
+      )
+    );
+  }
+
+  return () => unsubs.forEach((u) => u());
+}
+
+export function observeSubscriptionAccessAudit(
+  onData: (entries: SubscriptionAccessAuditEntry[]) => void
+): Unsubscribe {
+  return onSnapshot(
+    collection(db, 'subscriptionAccessAudit'),
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapAuditDoc(d.id, d.data()))
+        .sort((a, b) => b.changedAtMs - a.changedAtMs)
+        .slice(0, 30);
+      onData(list);
+    },
+    () => onData([])
+  );
+}
+
+async function appendSubscriptionAudit(params: {
+  changedBy: string;
+  changedByEmail: string;
+  action: string;
+  previousValue: string;
+  newValue: string;
+  note?: string;
+}): Promise<void> {
+  await setDoc(doc(db, 'subscriptionAccessAudit', newDocId('subaud')), {
+    changedBy: params.changedBy.slice(0, 128),
+    changedByEmail: params.changedByEmail.slice(0, 120),
+    action: params.action.slice(0, 60),
+    previousValue: params.previousValue.slice(0, 200),
+    newValue: params.newValue.slice(0, 200),
+    note: (params.note || '').trim().slice(0, 200),
+    changedAt: serverTimestamp(),
+  }).catch(() => undefined);
+}
+
+export async function saveSubscriptionAccessConfig(params: {
+  subscriptions_mode: SubscriptionAccessMode;
+  paywall_enabled: boolean;
+  previousConfig: SubscriptionAccessConfig;
+  adminUid: string;
+  adminEmail: string;
+  note?: string;
+}): Promise<void> {
+  const mirrorEncoded = `mode=${params.subscriptions_mode}|paywall=${params.paywall_enabled ? '1' : '0'}|by=${params.adminEmail}`.slice(0, 80);
+
+  // Mirror in platformConfig/subscription_access so it works even before firestore.rules deploy
+  await setDoc(doc(db, 'platformConfig', 'subscription_access'), {
+    duelFeePercent: 0,
+    bronzePriceEur: 1,
+    bronzeMonthlyCoins: 100,
+    silverPriceEur: 1,
+    silverMonthlyCoins: 100,
+    goldPriceEur: 1,
+    goldMonthlyCoins: 100,
+    ibanEnabled: false,
+    multicaixaExpressEnabled: false,
+    localAccountHolder: mirrorEncoded,
+    localBankIban: '',
+    localMulticaixaNumber: '',
+    updatedBy: params.adminUid,
+    updatedAt: serverTimestamp(),
+  });
+
+  // Primary canonical collection
+  await setDoc(doc(db, 'subscriptionAccessConfig', 'global'), {
+    subscriptions_mode: params.subscriptions_mode,
+    paywall_enabled: Boolean(params.paywall_enabled),
+    updatedBy: params.adminUid,
+    updatedByEmail: params.adminEmail.slice(0, 120),
+    updatedAt: serverTimestamp(),
+  }).catch(() => undefined);
+
+  await appendSubscriptionAudit({
+    changedBy: params.adminUid,
+    changedByEmail: params.adminEmail,
+    action: 'CONFIG_UPDATE',
+    previousValue: `${params.previousConfig.subscriptions_mode} (paywall=${params.previousConfig.paywall_enabled})`,
+    newValue: `${params.subscriptions_mode} (paywall=${params.paywall_enabled})`,
+    note: params.note,
+  });
+}
+
+export async function upsertPremiumAllowlistEntry(params: {
+  identifier: string;
+  note: string;
+  expiresAtMs: number;
+  grantType: 'allowlist' | 'manual_override';
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  const trimmed = params.identifier.trim();
+  const isEmail = trimmed.includes('@');
+  const identifier = isEmail ? trimmed.toLowerCase() : trimmed;
+  if (identifier.length < 3 || identifier.length > 128) {
+    throw new Error('Informe um e-mail ou UID válido (mínimo 3 caracteres).');
+  }
+  const entryId = `al_${identifier.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}`;
+  const ref = doc(db, 'premiumAllowlist', entryId);
+  const existing = await getDoc(ref);
+
+  if (existing.exists()) {
+    await updateDoc(ref, {
+      identifier,
+      identifierType: isEmail ? 'email' : 'uid',
+      note: params.note.trim().slice(0, 160),
+      expiresAtMs: Math.max(0, Math.floor(params.expiresAtMs || 0)),
+      active: true,
+      grantType: params.grantType,
+      createdBy: params.adminUid,
+      createdByEmail: params.adminEmail.slice(0, 120),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    await setDoc(ref, {
+      identifier,
+      identifierType: isEmail ? 'email' : 'uid',
+      note: params.note.trim().slice(0, 160),
+      expiresAtMs: Math.max(0, Math.floor(params.expiresAtMs || 0)),
+      active: true,
+      grantType: params.grantType,
+      createdBy: params.adminUid,
+      createdByEmail: params.adminEmail.slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  await appendSubscriptionAudit({
+    changedBy: params.adminUid,
+    changedByEmail: params.adminEmail,
+    action: existing.exists() ? 'ALLOWLIST_UPDATE' : 'ALLOWLIST_ADD',
+    previousValue: existing.exists() ? identifier : 'none',
+    newValue: `${identifier} (${params.grantType}, exp=${params.expiresAtMs > 0 ? new Date(params.expiresAtMs).toISOString().slice(0, 10) : 'sem validade'})`,
+    note: params.note,
+  });
+}
+
+export async function removePremiumAllowlistEntry(params: {
+  entry: PremiumAllowlistEntry;
+  adminUid: string;
+  adminEmail: string;
+}): Promise<void> {
+  await deleteDoc(doc(db, 'premiumAllowlist', params.entry.id));
+  await appendSubscriptionAudit({
+    changedBy: params.adminUid,
+    changedByEmail: params.adminEmail,
+    action: 'ALLOWLIST_REVOKE',
+    previousValue: `${params.entry.identifier} (${params.entry.grantType})`,
+    newValue: 'revoked',
+    note: params.entry.note,
+  });
 }

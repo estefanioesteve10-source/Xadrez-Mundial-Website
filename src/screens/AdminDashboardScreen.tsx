@@ -19,8 +19,16 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
+import { AdminSubscriptionsAccessPanel } from '../components/AdminSubscriptionsAccessPanel';
 import { CountryFlag } from '../components/CountryFlag';
 import { WorldCupSimulatorModal } from '../components/WorldCupSimulatorModal';
+import {
+  DEFAULT_SUBSCRIPTION_ACCESS_CONFIG,
+  PremiumAllowlistEntry,
+  SubscriptionAccessAuditEntry,
+  SubscriptionAccessConfig,
+  SubscriptionAccessMode,
+} from '../data/entitlements';
 import { findCountryByCode, WORLD_COUNTRIES } from '../data/countries';
 import {
   getCoinLeagueRoundStake,
@@ -76,6 +84,7 @@ type AdminTab =
   | 'PRIZES'
   | 'FINANCE'
   | 'ADS'
+  | 'SUBSCRIPTIONS'
   | 'CONTACT';
 
 export function AdminDashboardScreen({
@@ -87,6 +96,9 @@ export function AdminDashboardScreen({
   platformConfig,
   coinExchangeRates = DEFAULT_COIN_EXCHANGE_RATES,
   contactEmail = '',
+  subscriptionAccessConfig = DEFAULT_SUBSCRIPTION_ACCESS_CONFIG,
+  premiumAllowlist = [],
+  subscriptionAccessAudit = [],
   partnerAds,
   winners,
   revenueEntries,
@@ -104,6 +116,9 @@ export function AdminDashboardScreen({
   onSavePlatformConfig,
   onSaveCoinExchangeRates,
   onSaveContactEmail,
+  onSaveSubscriptionAccessConfig,
+  onUpsertAllowlist,
+  onRemoveAllowlist,
   onCreateAd,
   onToggleAd,
   onDeleteAd,
@@ -117,6 +132,9 @@ export function AdminDashboardScreen({
   platformConfig: PlatformConfig;
   coinExchangeRates?: CoinExchangeRates;
   contactEmail?: string;
+  subscriptionAccessConfig?: SubscriptionAccessConfig;
+  premiumAllowlist?: PremiumAllowlistEntry[];
+  subscriptionAccessAudit?: SubscriptionAccessAuditEntry[];
   partnerAds: PartnerAd[];
   winners: LeagueWinnerRecord[];
   revenueEntries: PlatformRevenueEntry[];
@@ -197,6 +215,18 @@ export function AdminDashboardScreen({
   onSavePlatformConfig: (cfg: PlatformConfig) => Promise<void>;
   onSaveCoinExchangeRates?: (rates: CoinExchangeRates) => Promise<void>;
   onSaveContactEmail?: (email: string) => Promise<void>;
+  onSaveSubscriptionAccessConfig?: (params: {
+    subscriptions_mode: SubscriptionAccessMode;
+    paywall_enabled: boolean;
+    note?: string;
+  }) => Promise<void>;
+  onUpsertAllowlist?: (params: {
+    identifier: string;
+    note: string;
+    expiresAtMs: number;
+    grantType: 'allowlist' | 'manual_override';
+  }) => Promise<void>;
+  onRemoveAllowlist?: (entry: PremiumAllowlistEntry) => Promise<void>;
   onCreateAd: (ad: {
     partnerName: string;
     title: string;
@@ -546,7 +576,7 @@ export function AdminDashboardScreen({
         </button>
       </header>
 
-      {/* 8 Admin Tabs */}
+      {/* 9 Admin Tabs */}
       <nav className="flex flex-wrap gap-2">
         {[
           { id: 'LEAGUES', label: 'Ligas', icon: Trophy },
@@ -556,6 +586,15 @@ export function AdminDashboardScreen({
           { id: 'PRIZES', label: `Prêmios (${winners.length})`, icon: Crown },
           { id: 'FINANCE', label: 'Financeiro', icon: Settings },
           { id: 'ADS', label: `Anúncios (${partnerAds.length})`, icon: Megaphone },
+          {
+            id: 'SUBSCRIPTIONS',
+            label:
+              subscriptionAccessConfig.subscriptions_mode !== 'enforced' ||
+              !subscriptionAccessConfig.paywall_enabled
+                ? 'Assinaturas & Acesso ⚠'
+                : 'Assinaturas & Acesso',
+            icon: ShieldCheck,
+          },
           { id: 'CONTACT', label: 'Contacto', icon: Mail },
         ].map((t) => {
           const Icon = t.icon;
@@ -2057,7 +2096,24 @@ export function AdminDashboardScreen({
         </div>
       )}
 
-      {/* TAB 8: CONTACT EMAIL */}
+      {/* TAB 8: SUBSCRIPTIONS & ACCESS CONTROL */}
+      {tab === 'SUBSCRIPTIONS' &&
+        onSaveSubscriptionAccessConfig &&
+        onUpsertAllowlist &&
+        onRemoveAllowlist && (
+          <AdminSubscriptionsAccessPanel
+            config={subscriptionAccessConfig}
+            allowlist={premiumAllowlist}
+            auditLog={subscriptionAccessAudit}
+            allPlayers={allPlayers}
+            busy={busy}
+            onSaveConfig={(p) => runBusy(() => onSaveSubscriptionAccessConfig(p))}
+            onAddAllowlist={(p) => runBusy(() => onUpsertAllowlist(p))}
+            onRemoveAllowlist={(entry) => runBusy(() => onRemoveAllowlist(entry))}
+          />
+        )}
+
+      {/* TAB 9: CONTACT EMAIL */}
       {tab === 'CONTACT' && (
         <section className="max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-charcoal)] p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-3">

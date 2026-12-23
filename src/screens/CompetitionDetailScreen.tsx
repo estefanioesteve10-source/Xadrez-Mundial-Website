@@ -33,6 +33,7 @@ import {
   hasSponsorExtras,
 } from '../data/dynamicLeagueCalculator';
 import { isPlaceholderUserId, phaseLabelPt } from '../data/leagueScheduler';
+import { UserEntitlements } from '../data/entitlements';
 import {
   ClubSubscription,
   Competition,
@@ -60,6 +61,7 @@ export function CompetitionDetailScreen({
   allCompetitions = [],
   currentPlayer,
   subscription,
+  entitlements,
   isAdmin,
   onBack,
   onOpenCompetition,
@@ -79,6 +81,7 @@ export function CompetitionDetailScreen({
   allCompetitions?: Competition[];
   currentPlayer: PlayerProfile;
   subscription: ClubSubscription | null;
+  entitlements?: UserEntitlements;
   isAdmin: boolean;
   onBack: () => void;
   onOpenCompetition?: (compId: string) => void;
@@ -232,7 +235,7 @@ export function CompetitionDetailScreen({
   const myPlanTier =
     subscription?.status === 'ACTIVE' ? planTierMap[subscription.planId] ?? 0 : 0;
   const reqPlanTier = planTierMap[competition.requiredSubscriptionPlan] ?? 0;
-  const meetsSubscription = myPlanTier >= reqPlanTier;
+  const meetsSubscription = Boolean(entitlements?.isPremium) || myPlanTier >= reqPlanTier;
 
   function handleSendChat(e: React.FormEvent) {
     e.preventDefault();

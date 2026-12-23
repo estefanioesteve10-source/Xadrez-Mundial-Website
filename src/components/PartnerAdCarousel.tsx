@@ -6,25 +6,29 @@ import {
   ExternalLink,
   Megaphone,
 } from 'lucide-react';
+import { UserEntitlements } from '../data/entitlements';
 import { ClubSubscription, PartnerAd } from '../data/models';
 import { isSafeExternalHttpsUrl } from '../payment/paymentProvider';
 
 export function PartnerAdCarousel({
   ads,
   subscription,
+  entitlements,
   onOpenSubscription,
 }: {
   ads: PartnerAd[];
   subscription: ClubSubscription | null;
+  entitlements?: UserEntitlements;
   onOpenSubscription?: () => void;
 }) {
   const activeAds = ads.filter((a) => a.active);
   const [idx, setIdx] = useState(0);
 
   const isAdFree =
-    subscription?.status === 'ACTIVE' &&
-    subscription.adFree &&
-    (subscription.expiresAtMs === 0 || subscription.expiresAtMs > Date.now());
+    Boolean(entitlements?.isPremium) ||
+    (subscription?.status === 'ACTIVE' &&
+      subscription.adFree &&
+      (subscription.expiresAtMs === 0 || subscription.expiresAtMs > Date.now()));
 
   useEffect(() => {
     if (activeAds.length <= 1) return;

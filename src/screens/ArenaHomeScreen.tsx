@@ -21,6 +21,7 @@ import { CountryFlag } from '../components/CountryFlag';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { findCountryByCode } from '../data/countries';
 import { useI18n } from '../i18n';
+import { UserEntitlements } from '../data/entitlements';
 import {
   ClubSubscription,
   Competition,
@@ -46,6 +47,7 @@ export function ArenaHomeScreen({
   notifications,
   partnerAds,
   subscription,
+  entitlements,
   theme,
   onChangeTheme,
   onCreateOpenMatch,
@@ -72,6 +74,7 @@ export function ArenaHomeScreen({
   notifications: LeagueNotification[];
   partnerAds: PartnerAd[];
   subscription: ClubSubscription | null;
+  entitlements?: UserEntitlements;
   theme: ThemePreference;
   onChangeTheme: (t: ThemePreference) => void;
   onCreateOpenMatch: (tc: TimeControl) => void;
@@ -292,6 +295,7 @@ export function ArenaHomeScreen({
       <PartnerAdCarousel
         ads={partnerAds}
         subscription={subscription}
+        entitlements={entitlements}
         onOpenSubscription={onOpenSubscription}
       />
 

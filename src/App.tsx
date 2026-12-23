@@ -21,6 +21,13 @@ import {
 } from './firebase/config';
 import { mapFirebaseError } from './firebase/errorHandler';
 import {
+  DEFAULT_SUBSCRIPTION_ACCESS_CONFIG,
+  PremiumAllowlistEntry,
+  SubscriptionAccessAuditEntry,
+  SubscriptionAccessConfig,
+  getUserEntitlements,
+} from './data/entitlements';
+import {
   ClubSubscription,
   CoinExchangeRates,
   Competition,
@@ -98,7 +105,10 @@ import {
   observePlatformConfig,
   observePlatformRevenue,
   observePlayer,
+  observePremiumAllowlist,
   observeSubscription,
+  observeSubscriptionAccessAudit,
+  observeSubscriptionAccessConfig,
   observeWagers,
   observeWallet,
   offerDraw,
@@ -110,6 +120,7 @@ import {
   reconcileStripeTransaction,
   reconcileStripeTransactionById,
   removeFriendship,
+  removePremiumAllowlistEntry,
   resignOnlineMatch,
   resolveExpiredCoinFixtureWO,
   respondDraw,
@@ -118,6 +129,7 @@ import {
   saveCoinExchangeRates,
   saveContactEmail,
   savePlatformConfig,
+  saveSubscriptionAccessConfig,
   saveWalletPayoutConfig,
   sendCompetitionChatMessage,
   sendFriendRequest,
@@ -129,6 +141,7 @@ import {
   togglePartnerAdActive,
   updateCompetition,
   updatePlayerProfile,
+  upsertPremiumAllowlistEntry,
   claimOnlineTimeout,
 } from './data/repository';
 import { isCoinSurvivalLeague } from './data/coinLeagueEngine';
@@ -193,6 +206,12 @@ export default function App() {
   const [contactEmail, setContactEmail] = useState<string>(() =>
     getCachedContactEmail(SUPPORT_EMAIL)
   );
+  const [subscriptionAccessConfig, setSubscriptionAccessConfig] =
+    useState<SubscriptionAccessConfig>(DEFAULT_SUBSCRIPTION_ACCESS_CONFIG);
+  const [premiumAllowlist, setPremiumAllowlist] = useState<PremiumAllowlistEntry[]>([]);
+  const [subscriptionAccessAudit, setSubscriptionAccessAudit] = useState<
+    SubscriptionAccessAuditEntry[]
+  >([]);
   const [subscription, setSubscription] = useState<ClubSubscription | null>(null);
   const [partnerAds, setPartnerAds] = useState<PartnerAd[]>([]);
   const [winners, setWinners] = useState<LeagueWinnerRecord[]>([]);
@@ -312,6 +331,7 @@ export default function App() {
       observePlatformConfig(setPlatformConfig),
       observeCoinExchangeRates(setCoinExchangeRates),
       observeContactEmail(setContactEmail),
+      observeSubscriptionAccessConfig(setSubscriptionAccessConfig),
       observeSubscription(user.uid, setSubscription),
       observePartnerAds(setPartnerAds),
     ];
@@ -326,10 +346,14 @@ export default function App() {
   // Admin & Winners listeners
   useEffect(() => {
     if (!user) return;
-    const unsubs = [observeLeagueWinners(user.uid, isAdmin, setWinners)];
+    const unsubs = [
+      observeLeagueWinners(user.uid, isAdmin, setWinners),
+      observePremiumAllowlist({ uid: user.uid, email: user.email }, isAdmin, setPremiumAllowlist),
+    ];
     if (isAdmin) {
       unsubs.push(observeAllPayments(setAllPayments));
       unsubs.push(observePlatformRevenue(setRevenueEntries));
+      unsubs.push(observeSubscriptionAccessAudit(setSubscriptionAccessAudit));
     }
     return () => unsubs.forEach((u) => u());
   }, [user, isAdmin]);
@@ -710,6 +734,9 @@ export default function App() {
           platformConfig={platformConfig}
           coinExchangeRates={coinExchangeRates}
           contactEmail={contactEmail}
+          subscriptionAccessConfig={subscriptionAccessConfig}
+          premiumAllowlist={premiumAllowlist}
+          subscriptionAccessAudit={subscriptionAccessAudit}
           partnerAds={partnerAds}
           winners={winners}
           revenueEntries={revenueEntries}
@@ -862,6 +889,46 @@ export default function App() {
               showToast(mapFirebaseError(e), 'error');
             }
           }}
+          onSaveSubscriptionAccessConfig={async (params) => {
+            try {
+              await saveSubscriptionAccessConfig({
+                ...params,
+                previousConfig: subscriptionAccessConfig,
+                adminUid: user.uid,
+                adminEmail: user.email || '',
+              });
+              showToast(
+                `Modo de assinaturas atualizado para "${params.subscriptions_mode}"!`,
+                'success'
+              );
+            } catch (e) {
+              showToast(mapFirebaseError(e), 'error');
+            }
+          }}
+          onUpsertAllowlist={async (params) => {
+            try {
+              await upsertPremiumAllowlistEntry({
+                ...params,
+                adminUid: user.uid,
+                adminEmail: user.email || '',
+              });
+              showToast(`Acesso Premium concedido para ${params.identifier}!`, 'success');
+            } catch (e) {
+              showToast(mapFirebaseError(e), 'error');
+            }
+          }}
+          onRemoveAllowlist={async (entry) => {
+            try {
+              await removePremiumAllowlistEntry({
+                entry,
+                adminUid: user.uid,
+                adminEmail: user.email || '',
+              });
+              showToast(`Acesso Premium revogado para ${entry.identifier}.`, 'info');
+            } catch (e) {
+              showToast(mapFirebaseError(e), 'error');
+            }
+          }}
           onCreateAd={async (ad) => {
             try {
               await createPartnerAd({ ...ad, adminUid: user.uid });
@@ -921,9 +988,15 @@ export default function App() {
     openWalletScreen('CLUB');
   }
 
-  const hasActiveSubscription =
-    subscription?.status === 'ACTIVE' &&
-    (subscription.expiresAtMs === 0 || subscription.expiresAtMs > Date.now());
+  const entitlements = getUserEntitlements(
+    { uid: user.uid, email: user.email },
+    {
+      config: subscriptionAccessConfig,
+      allowlist: premiumAllowlist,
+      subscription,
+    }
+  );
+  const hasActiveSubscription = entitlements.isPremium;
 
   return (
     <div className="min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] flex">
@@ -993,7 +1066,7 @@ export default function App() {
               </span>
               {hasActiveSubscription && (
                 <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/20">
-                  VIP
+                  {entitlements.source === 'global_override' ? 'PROMO' : 'VIP'}
                 </span>
               )}
             </button>
@@ -1112,6 +1185,7 @@ export default function App() {
             allCompetitions={publishedCompetitions}
             currentPlayer={player}
             subscription={subscription}
+            entitlements={entitlements}
             isAdmin={isAdmin}
             allPlayers={allPlayers}
             onBack={() => setActiveOverlay('NONE')}
@@ -1214,6 +1288,7 @@ export default function App() {
             wagers={wagers}
             payments={myPayments}
             subscription={subscription}
+            entitlements={entitlements}
             platformConfig={platformConfig}
             coinExchangeRates={coinExchangeRates}
             myWinnerRecord={myWinnerRecord}
@@ -1458,6 +1533,7 @@ export default function App() {
             notifications={notifications}
             partnerAds={partnerAds}
             subscription={subscription}
+            entitlements={entitlements}
             theme={theme}
             onChangeTheme={setTheme}
             onCreateOpenMatch={async (tc) => {
@@ -1540,6 +1616,7 @@ export default function App() {
               <PartnerAdCarousel
                 ads={partnerAds}
                 subscription={subscription}
+                entitlements={entitlements}
                 onOpenSubscription={openSubscriptionScreen}
               />
             </div>

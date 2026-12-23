@@ -3,7 +3,7 @@
 
 @font-face {
   font-family: "Cinzel";
-  src: url("/fonts/cinzel.ttf") format("truetype");
+  src: url("../fonts/cinzel.ttf") format("truetype");
   font-weight: 400 900;
   font-style: normal;
   font-display: swap;
@@ -11,7 +11,7 @@
 
 @font-face {
   font-family: "Plus Jakarta Sans";
-  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
+  src: url("../fonts/plus_jakarta_sans.ttf") format("truetype");
   font-weight: 300 800;
   font-style: normal;
   font-display: swap;
@@ -19,7 +19,7 @@
 
 @font-face {
   font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains_mono.ttf") format("truetype");
+  src: url("../fonts/jetbrains_mono.ttf") format("truetype");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;

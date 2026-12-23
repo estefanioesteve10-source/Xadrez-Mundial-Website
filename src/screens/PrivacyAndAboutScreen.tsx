@@ -59,7 +59,7 @@ export function PrivacyAndAboutScreen({
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
           <a
-            href="/privacidade.html"
+            href={`${import.meta.env.BASE_URL}privacidade.html`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--gold-accent)] hover:underline"
@@ -68,7 +68,7 @@ export function PrivacyAndAboutScreen({
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
           <a
-            href="/excluir-conta.html"
+            href={`${import.meta.env.BASE_URL}excluir-conta.html`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
@@ -169,7 +169,7 @@ export function PrivacyAndAboutScreen({
           )}
 
           <a
-            href="/excluir-conta.html"
+            href={`${import.meta.env.BASE_URL}excluir-conta.html`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--gold-accent)]/60 transition"

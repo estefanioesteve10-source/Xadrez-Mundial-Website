@@ -895,7 +895,7 @@ export default function App() {
         <div className="space-y-6">
           <div className="flex items-center gap-3 px-2 pt-1">
             <img
-              src="/images/ic_launcher_art.jpg"
+              src={`${import.meta.env.BASE_URL}images/ic_launcher_art.jpg`}
               alt="Xadrez Mundial"
               className="w-9 h-9 rounded-xl object-cover border border-[var(--gold-accent)]/40"
             />
@@ -956,7 +956,7 @@ export default function App() {
           )}
           <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex flex-col gap-1 px-1 text-[11px] text-[var(--text-secondary)]">
             <a
-              href="/privacidade.html"
+              href={`${import.meta.env.BASE_URL}privacidade.html`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline transition"
@@ -964,7 +964,7 @@ export default function App() {
               Política de Privacidade
             </a>
             <a
-              href="/excluir-conta.html"
+              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline transition"
@@ -1477,7 +1477,7 @@ export default function App() {
               Privacidade no App
             </button>
             <a
-              href="/privacidade.html"
+              href={`${import.meta.env.BASE_URL}privacidade.html`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline"
@@ -1485,7 +1485,7 @@ export default function App() {
               Política de Privacidade
             </a>
             <a
-              href="/excluir-conta.html"
+              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline"

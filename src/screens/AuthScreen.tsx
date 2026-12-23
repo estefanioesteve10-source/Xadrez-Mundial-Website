@@ -27,7 +27,7 @@ export function AuthScreen({
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
-            src="/images/ic_launcher_art.jpg"
+            src={`${import.meta.env.BASE_URL}images/ic_launcher_art.jpg`}
             alt="Xadrez Mundial"
             className="w-10 h-10 rounded-xl object-cover border border-[var(--gold-accent)]/40 shadow"
           />
@@ -125,7 +125,7 @@ export function AuthScreen({
         <div className="lg:col-span-6">
           <div className="relative rounded-3xl overflow-hidden border border-[var(--gold-accent)]/35 shadow-2xl bg-[var(--surface-charcoal)]">
             <img
-              src="/images/img_worldcup_hero.jpg"
+              src={`${import.meta.env.BASE_URL}images/img_worldcup_hero.jpg`}
               alt="Copa do Mundo Xadrez Mundial"
               className="w-full h-[300px] sm:h-[400px] object-cover"
             />
@@ -151,13 +151,13 @@ export function AuthScreen({
         </div>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <a
-            href="/privacidade.html"
+            href={`${import.meta.env.BASE_URL}privacidade.html`}
             className="hover:text-[var(--gold-accent)] hover:underline transition"
           >
             Política de Privacidade
           </a>
           <a
-            href="/excluir-conta.html"
+            href={`${import.meta.env.BASE_URL}excluir-conta.html`}
             className="hover:text-[var(--gold-accent)] hover:underline transition"
           >
             Excluir Conta e Dados

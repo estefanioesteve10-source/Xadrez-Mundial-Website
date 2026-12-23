@@ -50,7 +50,10 @@ export default defineConfig(({ mode }) => {
     .replace(/\/payments\/stripe\/webhook\/?$/i, '')
     .replace(/\/+$/, '');
 
+  const basePath = (env.VITE_BASE_PATH || '/').trim() || '/';
+
   return {
+    base: basePath,
     plugins: [staticLegalRoutesPlugin(), react(), tailwindcss()],
     server: {
       host: '0.0.0.0',

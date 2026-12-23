@@ -339,7 +339,7 @@ export function ArenaHomeScreen({
           className="text-left rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-charcoal)] hover:border-[var(--emerald-accent)]/50 relative flex flex-col justify-end min-h-[120px] p-4 transition cursor-pointer group"
         >
           <img
-            src="/images/img_training_banner.jpg"
+            src={`${import.meta.env.BASE_URL}images/img_training_banner.jpg`}
             alt={t('aiTrainingCardTitle')}
             className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:opacity-45 transition"
           />

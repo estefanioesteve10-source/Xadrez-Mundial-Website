@@ -1,11 +1,1 @@
-# Arquivo app-ads.txt para o Google AdMob
-#
-# INSTRUCOES ANTES DE PUBLICAR:
-# 1. Acesse sua conta do Google AdMob -> Aplicativos -> Xadrez Mundial -> Configuracoes do app
-#    ou Pagamentos -> Informacoes da conta -> ID do editor (pub-XXXXXXXXXXXXXXXX).
-# 2. Substitua a linha abaixo pelo seu ID de editor real (removendo o # no inicio da linha):
-#
-# google.com, pub-SEU_ID_DE_EDITOR_ADMOB, DIRECT, f08c47fec0942fa0
-#
-# 3. Publique a pasta /hosting na raiz do seu dominio (ex.: https://gen-lang-client-0415994759.web.app/app-ads.txt)
-#    e informe esse dominio como "Website do desenvolvedor" na ficha da loja do Google Play Console.
+google.com, pub-6236104097402236, DIRECT, f08c47fec0942fa0

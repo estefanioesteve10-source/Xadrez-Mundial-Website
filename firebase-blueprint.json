@@ -1,0 +1,450 @@
+{
+  "entities": {
+    "Player": {
+      "title": "Player",
+      "description": "Public chess player profile with country, locality, ELO rating, FIFA-style points, and national qualification status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "countryCode": { "type": "string", "description": "ISO country code (e.g., BR, PT, AO)." },
+        "countryName": { "type": "string", "description": "Localized country name." },
+        "locality": { "type": "string", "description": "City or region selected during registration." },
+        "elo": { "type": "integer", "description": "Chess ELO rating." },
+        "worldCupPoints": { "type": "integer", "description": "FIFA-format championship points (3W/1D/0L)." },
+        "wins": { "type": "integer" },
+        "draws": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "qualifiedGlobal": { "type": "boolean", "description": "Whether player qualified for the global World Cup phase." },
+        "nationalChampion": { "type": "boolean", "description": "Whether player is the official representative of their country." },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "countryCode", "countryName", "locality",
+        "elo", "worldCupPoints", "wins", "draws", "losses", "matchesPlayed",
+        "qualifiedGlobal", "nationalChampion", "visibility", "createdAt", "updatedAt"
+      ]
+    },
+    "Competition": {
+      "title": "Competition",
+      "description": "FIFA-adapted digital chess competition or admin-configured league with start/deadline dates, prizes, winner mode, and inactivity rules.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "compType": { "type": "string", "enum": ["WORLD_CUP", "NATIONS_LEAGUE", "CONFEDERATIONS", "LOCAL_QUALIFIER", "CUSTOM_LEAGUE", "DYNAMIC_30D"] },
+        "scope": { "type": "string", "enum": ["GLOBAL", "LOCAL"] },
+        "countryCode": { "type": "string" },
+        "countryName": { "type": "string" },
+        "phase": { "type": "string", "enum": ["QUALIFIERS", "GROUP_STAGE", "ROUND_OF_16", "QUARTER_FINALS", "SEMI_FINALS", "FINAL"] },
+        "timeControlLabel": { "type": "string" },
+        "baseSeconds": { "type": "integer" },
+        "incrementSeconds": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "FINISHED"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "participantCount": { "type": "integer" },
+        "createdBy": { "type": "string" },
+        "winnerMode": { "type": "string", "enum": ["MULTI_WINNER", "WINNER_TAKES_ALL"] },
+        "startingBalance": { "type": "integer" },
+        "matchStakeBalance": { "type": "integer" },
+        "lossPointsPenalty": { "type": "integer" },
+        "maxInactivityDays": { "type": "integer" },
+        "startAtMs": { "type": "integer" },
+        "endAtMs": { "type": "integer" },
+        "prize1st": { "type": "integer" },
+        "prize2nd": { "type": "integer" },
+        "prize3rd": { "type": "integer" },
+        "prizeCurrency": { "type": "string", "enum": ["AOA", "BRL", "USD", "EUR", "FICHAS"] },
+        "totalPoolBalance": { "type": "integer" },
+        "totalInvestment": { "type": "integer", "description": "Total Tournament Points pool (non-cash, non-withdrawable)." },
+        "guaranteedPrizePool": { "type": "integer", "description": "Guaranteed real-currency prize pool (AOA/BRL/EUR) paid strictly by ranking merit." },
+        "expectedParticipants": { "type": "integer" },
+        "activeParticipantCount": { "type": "integer" },
+        "reserveCount": { "type": "integer" },
+        "winnerPlaces": { "type": "integer" },
+        "phase1StakeBalance": { "type": "integer" },
+        "phase2StakeBalance": { "type": "integer" },
+        "sizingMode": { "type": "string", "enum": ["BY_BUDGET", "BY_PLAYERS"] },
+        "eligibilityMode": { "type": "string", "enum": ["OPEN", "MIN_SCORE", "TOP_COUNTRY", "COMBINED_AND", "COMBINED_OR"] },
+        "minScoreRequired": { "type": "integer" },
+        "scoreMetric": { "type": "string", "enum": ["ELO", "WORLD_CUP_POINTS"] },
+        "topCountryRankLimit": { "type": "integer" },
+        "eligibleCountryCodes": { "type": "array" },
+        "balanceSource": { "type": "string", "enum": ["ADMIN_GRANTED", "USER_BALANCE"] },
+        "retentionFeePercent": { "type": "integer" },
+        "entryType": { "type": "string", "enum": ["FREE", "FIXED_TICKET"], "description": "Free sponsored entry or fixed one-time tournament ticket." },
+        "entryFeeAmount": { "type": "integer" },
+        "entryFeeCurrency": { "type": "string", "enum": ["AOA", "BRL", "EUR", "USD"] },
+        "googlePlayProductId": { "type": "string" },
+        "localBankIban": { "type": "string" },
+        "localMulticaixaNumber": { "type": "string" },
+        "localAccountHolder": { "type": "string" },
+        "winnerUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title", "compType", "scope", "phase", "timeControlLabel",
+        "baseSeconds", "incrementSeconds", "status", "visibility",
+        "participantCount", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "CompetitionEntry": {
+      "title": "CompetitionEntry",
+      "description": "Player standings entry inside a FIFA-format group, local qualifier, or 30-day dynamic tournament.",
+      "type": "object",
+      "properties": {
+        "competitionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "countryName": { "type": "string" },
+        "locality": { "type": "string" },
+        "groupName": { "type": "string" },
+        "points": { "type": "integer" },
+        "played": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "draws": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "elo": { "type": "integer" },
+        "qualified": { "type": "boolean" },
+        "leagueBalance": { "type": "integer", "description": "Competitive Tournament Points (non-cash / non-withdrawable)." },
+        "eliminated": { "type": "boolean" },
+        "eliminatedReason": { "type": "string" },
+        "lastChallengeActivityAtMs": { "type": "integer" },
+        "winnerRank": { "type": "integer" },
+        "participantStatus": { "type": "string", "enum": ["ATIVO", "RESERVA", "ELIMINADO", "DESCLASSIFICADO_WO"] },
+        "reserveOrder": { "type": "integer" },
+        "woCount": { "type": "integer" },
+        "eligibilityReason": { "type": "string" },
+        "paymentTransactionId": { "type": "string" },
+        "entryPaymentStatus": { "type": "string", "enum": ["FREE", "PAID", "CREDIT_APPLIED", "REFUND_CREDIT_ISSUED"] },
+        "reserveRefundGuaranteed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "competitionId", "userId", "displayName", "countryCode", "countryName",
+        "locality", "groupName", "points", "played", "wins", "draws", "losses",
+        "elo", "qualified", "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Integrated competition chat message.",
+      "type": "object",
+      "properties": {
+        "competitionId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["competitionId", "senderId", "senderName", "countryCode", "text", "createdAt"]
+    },
+    "ChessMatch": {
+      "title": "ChessMatch",
+      "description": "Live timed online chess match (championship, local qualifier, or private friend duel).",
+      "type": "object",
+      "properties": {
+        "whiteId": { "type": "string" },
+        "whiteName": { "type": "string" },
+        "whiteCountry": { "type": "string" },
+        "blackId": { "type": "string" },
+        "blackName": { "type": "string" },
+        "blackCountry": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["OPEN", "PRIVATE"] },
+        "matchType": { "type": "string", "enum": ["CHAMPIONSHIP", "LOCAL_QUALIFIER", "PRIVATE_FRIEND", "RANKED"] },
+        "competitionId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "phase": { "type": "string" },
+        "fen": { "type": "string" },
+        "moves": { "type": "array" },
+        "turn": { "type": "string", "enum": ["WHITE", "BLACK"] },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "FINISHED", "CANCELLED"] },
+        "winnerId": { "type": "string" },
+        "resultReason": { "type": "string" },
+        "baseSeconds": { "type": "integer" },
+        "incrementSeconds": { "type": "integer" },
+        "whiteTimeMs": { "type": "integer" },
+        "blackTimeMs": { "type": "integer" },
+        "drawOfferBy": { "type": "string" },
+        "lastMoveAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "whiteId", "whiteName", "whiteCountry", "blackId", "blackName", "blackCountry",
+        "participantUids", "visibility", "matchType", "fen", "moves", "turn",
+        "status", "baseSeconds", "incrementSeconds", "whiteTimeMs", "blackTimeMs",
+        "lastMoveAt", "createdAt", "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friend connection and request.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "requesterCountry": { "type": "string" },
+        "addresseeId": { "type": "string" },
+        "addresseeName": { "type": "string" },
+        "addresseeCountry": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requesterId", "requesterName", "requesterCountry",
+        "addresseeId", "addresseeName", "addresseeCountry",
+        "participantUids", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Private user wallet starting at 0 Arena Coins; grows only from deposits (min 100), P2P wager wins (net of 5% app fee), and championship prizes. Supports withdrawals (min 500) and payout details.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "arenaCoins": { "type": "integer" },
+        "totalWinningsCoins": { "type": "integer" },
+        "totalWageredCoins": { "type": "integer" },
+        "betsWon": { "type": "integer" },
+        "betsLost": { "type": "integer" },
+        "payoutMethod": { "type": "string", "enum": ["NONE", "PIX", "PAYPAL", "BANK_TRANSFER", "DIGITAL_WALLET", "MBWAY", "MULTICAIXA"] },
+        "payoutKey": { "type": "string", "description": "Receiving identifier such as PIX key, PayPal email, MB WAY phone, Multicaixa Express, or IBAN." },
+        "accountHolderName": { "type": "string" },
+        "payoutNote": { "type": "string" },
+        "reserveCreditAmount": { "type": "integer", "description": "Automatic reserve refund credit available for future tournament tickets." },
+        "reserveCreditCurrency": { "type": "string", "enum": ["AOA", "BRL", "EUR", "USD"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "arenaCoins", "totalWinningsCoins", "totalWageredCoins",
+        "betsWon", "betsLost", "payoutMethod", "payoutKey",
+        "accountHolderName", "payoutNote", "createdAt", "updatedAt"
+      ]
+    },
+    "Wager": {
+      "title": "Wager",
+      "description": "Peer-to-peer stake wager between two players on a duel match or live match winner.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "creatorCountry": { "type": "string" },
+        "opponentId": { "type": "string" },
+        "opponentName": { "type": "string" },
+        "opponentCountry": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "visibility": { "type": "string", "enum": ["OPEN", "PRIVATE"] },
+        "wagerMode": { "type": "string", "enum": ["DUEL_MATCH", "MATCH_SIDE_P2P"] },
+        "matchId": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "creatorPick": { "type": "string", "enum": ["CREATOR", "WHITE", "BLACK"] },
+        "opponentPick": { "type": "string", "enum": ["OPPONENT", "WHITE", "BLACK"] },
+        "stakeCoins": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "ACCEPTED", "SETTLED", "CANCELLED"] },
+        "winnerId": { "type": "string" },
+        "settledBy": { "type": "string" },
+        "claimedUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "creatorId", "creatorName", "creatorCountry",
+        "opponentId", "opponentName", "opponentCountry",
+        "participantUids", "visibility", "wagerMode", "matchId",
+        "targetLabel", "creatorPick", "opponentPick", "stakeCoins",
+        "status", "claimedUids", "createdAt", "updatedAt"
+      ]
+    },
+    "Prediction": {
+      "title": "Prediction",
+      "description": "User prediction bet on who wins a chess match or championship.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["MATCH", "CHAMPIONSHIP"] },
+        "targetId": { "type": "string" },
+        "targetTitle": { "type": "string" },
+        "pickId": { "type": "string" },
+        "pickLabel": { "type": "string" },
+        "stakeCoins": { "type": "integer" },
+        "oddsTenths": { "type": "integer" },
+        "potentialPayoutCoins": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "WON", "LOST", "REFUNDED"] },
+        "payoutClaimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "targetType", "targetId", "targetTitle",
+        "pickId", "pickLabel", "stakeCoins", "oddsTenths",
+        "potentialPayoutCoins", "status", "payoutClaimed",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "role", "createdAt"]
+    },
+    "LeagueWinner": {
+      "title": "LeagueWinner",
+      "description": "Verified finished-league podium record enabling admin read access exclusively to actual winners' payout settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "competitionId": { "type": "string" },
+        "competitionTitle": { "type": "string" },
+        "displayName": { "type": "string" },
+        "rank": { "type": "integer" },
+        "prizeAmount": { "type": "integer" },
+        "prizeCurrency": { "type": "string" },
+        "prizeCredited": { "type": "boolean", "description": "Whether the championship prize was already credited to the winner's in-app wallet." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "competitionId", "competitionTitle", "displayName",
+        "rank", "prizeAmount", "prizeCurrency", "createdAt", "updatedAt"
+      ]
+    },
+    "LeagueNotification": {
+      "title": "LeagueNotification",
+      "description": "Targeted invitation notification dispatched strictly to players matching a dynamic league's eligibility criteria.",
+      "type": "object",
+      "properties": {
+        "competitionId": { "type": "string" },
+        "competitionTitle": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "countryRank": { "type": "integer" },
+        "playerScore": { "type": "integer" },
+        "eligibilityReason": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED_ACTIVE", "ACCEPTED_RESERVE", "DECLINED", "PAYMENT_APPROVED", "PAYMENT_REJECTED", "RESERVE_REFUND_CREDIT"] },
+        "winnerPlaces": { "type": "integer" },
+        "totalInvestment": { "type": "integer" },
+        "startingBalance": { "type": "integer" },
+        "prizeCurrency": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["FREE", "FIXED_TICKET"] },
+        "entryFeeAmount": { "type": "integer" },
+        "entryFeeCurrency": { "type": "string", "enum": ["AOA", "BRL", "EUR", "USD"] },
+        "guaranteedPrizePool": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "competitionId", "competitionTitle", "userId", "displayName", "countryCode",
+        "countryRank", "playerScore", "eligibilityReason", "status", "winnerPlaces",
+        "totalInvestment", "startingBalance", "prizeCurrency", "createdAt", "updatedAt"
+      ]
+    },
+    "PaymentTransaction": {
+      "title": "PaymentTransaction",
+      "description": "Multi-country tournament entry ticket transaction supporting Google Play Billing, Stripe Web Checkout (PT/BR/Global), Angola Local Assisted Transfer (AOA/IBAN/Multicaixa Express with proof upload), and automatic Reserve Refund Credits.",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "description": "Unique payment reference code such as CHESS-2026-8492." },
+        "competitionId": { "type": "string" },
+        "competitionTitle": { "type": "string" },
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "currency": { "type": "string", "enum": ["AOA", "BRL", "EUR", "USD"] },
+        "amount": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["GOOGLE_PLAY_BILLING", "STRIPE_CHECKOUT_MBWAY", "STRIPE_CHECKOUT_PIX", "STRIPE_CHECKOUT_CARD", "MULTICAIXA_EXPRESS", "BANK_TRANSFER_IBAN", "RESERVE_CREDIT"] },
+        "providerId": { "type": "string", "enum": ["GOOGLE_PLAY", "STRIPE_WEB", "LOCAL_ASSISTED", "PLATFORM_CREDIT"] },
+        "status": { "type": "string", "enum": ["PENDING_PROOF", "AWAITING_ADMIN_APPROVAL", "PENDING_BACKEND_VALIDATION", "APPROVED", "REJECTED", "REFUND_CREDIT_ISSUED", "REFUNDED"] },
+        "proofUrl": { "type": "string" },
+        "proofFileName": { "type": "string" },
+        "proofMimeType": { "type": "string" },
+        "proofSizeBytes": { "type": "integer" },
+        "proofImageBase64": { "type": "string" },
+        "externalToken": { "type": "string" },
+        "targetSlotType": { "type": "string", "enum": ["ATIVO", "RESERVA"] },
+        "adminNote": { "type": "string" },
+        "reviewedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "referenceCode", "competitionId", "competitionTitle", "userId",
+        "displayName", "countryCode", "currency", "amount", "paymentMethod",
+        "providerId", "status", "proofUrl", "proofFileName", "proofMimeType",
+        "proofSizeBytes", "proofImageBase64", "externalToken", "targetSlotType",
+        "adminNote", "reviewedBy", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public chess player profiles and ranking metrics."
+    },
+    "/competitions/{compId}": {
+      "schema": { "$ref": "#/entities/Competition" },
+      "description": "Global FIFA-adapted, local country, and admin-configured championships."
+    },
+    "/competitions/{compId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/CompetitionEntry" },
+      "description": "Player group entries, league balances, waitlist/W.O. statuses, activity timestamps, and standings in each competition."
+    },
+    "/competitions/{compId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Integrated competition chat messages."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/ChessMatch" },
+      "description": "Live online chess matches with synchronized clocks and moves."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friendships and friend requests for private matches."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Owner-only wallet balance and private payout receiving configuration (single-doc admin read allowed strictly for verified leagueWinners)."
+    },
+    "/wagers/{wagerId}": {
+      "schema": { "$ref": "#/entities/Wager" },
+      "description": "Peer-to-peer stakes between players on chess duels and matches."
+    },
+    "/predictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/Prediction" },
+      "description": "Owner-scoped prediction bets on match and championship winners."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator directory documents."
+    },
+    "/leagueWinners/{userId}": {
+      "schema": { "$ref": "#/entities/LeagueWinner" },
+      "description": "Verified podium winner records unlocking admin payout visibility exclusively for winners."
+    },
+    "/leagueNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/LeagueNotification" },
+      "description": "Eligible player invitations and payment approval/refund notifications for dynamic leagues."
+    },
+    "/paymentTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/PaymentTransaction" },
+      "description": "Multi-country fixed tournament entry fee transactions, proof uploads, admin 1-click approvals, and reserve refund credits."
+    }
+  }
+}

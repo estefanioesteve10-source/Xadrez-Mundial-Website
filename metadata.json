@@ -1,0 +1,6 @@
+{
+  "name": "Xadrez Mundial",
+  "description": "Jogo de xadrez online com treinos offline, campeonatos no formato Mundial FIFA, eliminatórias nacionais, ranking global, chat integrado e partidas privadas com amigos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

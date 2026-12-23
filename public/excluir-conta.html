@@ -35,6 +35,11 @@
     h2 { color: #ffffff; margin-top: 22px; font-size: 1.15rem; }
     p, li { color: var(--muted); }
     a { color: var(--gold); }
+    .meta {
+      font-size: 0.9rem;
+      color: #93a6be;
+      margin-bottom: 16px;
+    }
     .nav { margin-bottom: 16px; }
     .nav a { text-decoration: none; font-weight: 600; margin-right: 16px; }
     .cta-btn {
@@ -59,35 +64,39 @@
 <body>
   <div class="container">
     <div class="nav">
-      <a href="index.html">← Início</a>
-      <a href="privacidade.html">Política de Privacidade</a>
+      <a href="/">← Voltar ao Xadrez Mundial</a>
+      <a href="/privacidade.html">Política de Privacidade</a>
     </div>
 
     <div class="card">
       <h1>Exclusão de Conta e Dados — Xadrez Mundial</h1>
+      <div class="meta">
+        Aplicativo: <strong>Xadrez Mundial</strong> (Web &amp; Android • <code>com.aistudio.xadrezmundial.qrzvkp</code>) &bull;
+        Suporte LGPD/GDPR: <a href="mailto:estefanio.escolar@gmail.com">estefanio.escolar@gmail.com</a>
+      </div>
       <p>
         Esta página descreve como solicitar a exclusão definitiva da sua conta e dos dados associados no
-        aplicativo <strong>Xadrez Mundial</strong>, em conformidade com as políticas do Google Play,
-        GDPR e LGPD.
+        aplicativo e Website <strong>Xadrez Mundial</strong> (<code>com.aistudio.xadrezmundial.qrzvkp</code>),
+        em conformidade com as políticas do Google Play, GDPR e LGPD.
       </p>
 
-      <h2>Opção 1: Excluir diretamente dentro do aplicativo (Imediato)</h2>
+      <h2>Opção 1: Excluir diretamente dentro do aplicativo ou Website (Imediato)</h2>
       <div class="box">
         <ol>
-          <li>Abra o aplicativo <strong>Xadrez Mundial</strong> conectado à sua conta Google.</li>
-          <li>Na tela inicial (<strong>Arena</strong>), toque no botão <strong>Privacidade</strong>.</li>
+          <li>Abra o aplicativo Android ou o <a href="/">Website Xadrez Mundial</a> conectado à sua conta Google.</li>
+          <li>Na tela inicial (<strong>Arena</strong>), clique no botão <strong>Privacidade</strong>.</li>
           <li>Role até o cartão <strong>Excluir Conta e Dados</strong> no final da tela.</li>
-          <li>Toque em <strong>Excluir Minha Conta Permanentemente</strong> e confirme a ação.</li>
+          <li>Clique em <strong>Excluir Minha Conta Permanentemente</strong> e confirme a ação.</li>
         </ol>
       </div>
 
       <h2>Opção 2: Solicitar exclusão sem o aplicativo instalado (via Web / E-mail)</h2>
       <p>
-        Caso você não tenha mais o aplicativo instalado, envie sua solicitação usando o endereço de e-mail
-        vinculado à sua conta Google:
+        Caso você não tenha mais o aplicativo instalado ou não consiga acessar sua conta, envie sua
+        solicitação usando o endereço de e-mail vinculado à sua conta Google:
       </p>
       <a class="cta-btn"
-         href="mailto:estefanio.escolar@gmail.com?subject=Solicita%C3%A7%C3%A3o%20de%20Exclus%C3%A3o%20de%20Conta%20-%20Xadrez%20Mundial&body=Ol%C3%A1%2C%0A%0ASolicito%20a%20exclus%C3%A3o%20definitiva%20da%20minha%20conta%20e%20dos%20meus%20dados%20pessoais%20no%20aplicativo%20Xadrez%20Mundial.%0A%0AE-mail%20da%20conta%20Google%3A%20%0ANome%20de%20exibi%C3%A7%C3%A3o%20no%20app%20(opcional)%3A%20">
+         href="mailto:estefanio.escolar@gmail.com?subject=Solicita%C3%A7%C3%A3o%20de%20Exclus%C3%A3o%20de%20Conta%20-%20Xadrez%20Mundial&body=Ol%C3%A1%2C%0A%0ASolicito%20a%20exclus%C3%A3o%20definitiva%20da%20minha%20conta%20e%20dos%20meus%20dados%20pessoais%20no%20aplicativo%20Xadrez%20Mundial%20(com.aistudio.xadrezmundial.qrzvkp).%0A%0AE-mail%20da%20conta%20Google%3A%20%0ANome%20de%20exibi%C3%A7%C3%A3o%20no%20app%20(opcional)%3A%20">
         Solicitar Exclusão por E-mail
       </a>
       <p style="margin-top: 10px; font-size: 0.92rem;">
@@ -102,6 +111,10 @@
           <strong>Dados excluídos imediatamente:</strong> conta de autenticação Google no Firebase Auth,
           perfil público de jogador (nome, país, localidade, ELO, pontuação mensal), lista de amizades,
           salas em aberto e dados cadastrais de recebimento (método, chave ou titular).
+        </li>
+        <li>
+          <strong>Moedas virtuais:</strong> eventuais saldos de <strong>Moedas da Arena</strong> são créditos
+          virtuais sem valor monetário e sem saque em dinheiro real, sendo encerrados junto com a conta.
         </li>
         <li>
           <strong>Dados retidos pelo prazo legal (quando aplicável):</strong> registros de transações

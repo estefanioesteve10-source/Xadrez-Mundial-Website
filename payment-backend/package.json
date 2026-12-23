@@ -1,0 +1,14 @@
+{
+  "name": "xadrez-mundial-payment-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Payment verification & Stripe Checkout backend for Xadrez Mundial (Google Play Billing + Stripe Web Checkout + Webhook)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
+  }
+}

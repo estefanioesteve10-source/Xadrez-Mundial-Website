@@ -1,0 +1,1311 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email in ['estefanioesteve10@gmail.com', 'estefanio.escolar@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isAdminEmail() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidPlayer(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4 &&
+             data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 60 &&
+             data.locality is string && data.locality.size() >= 2 && data.locality.size() <= 80 &&
+             data.elo is int && data.elo >= 0 && data.elo <= 5000 &&
+             (!('bestElo' in data) || (data.bestElo is int && data.bestElo >= 0 && data.bestElo <= 5000)) &&
+             (!('rankingMonth' in data) || (data.rankingMonth is string && data.rankingMonth.size() <= 10)) &&
+             (!('monthlyFirstPlaces' in data) || (data.monthlyFirstPlaces is int && data.monthlyFirstPlaces >= 0 && data.monthlyFirstPlaces <= 1000)) &&
+             (!('monthlySecondPlaces' in data) || (data.monthlySecondPlaces is int && data.monthlySecondPlaces >= 0 && data.monthlySecondPlaces <= 1000)) &&
+             (!('monthlyThirdPlaces' in data) || (data.monthlyThirdPlaces is int && data.monthlyThirdPlaces >= 0 && data.monthlyThirdPlaces <= 1000)) &&
+             (!('awardedTitleMonths' in data) || (data.awardedTitleMonths is list && data.awardedTitleMonths.size() <= 120)) &&
+             data.worldCupPoints is int && data.worldCupPoints >= 0 && data.worldCupPoints <= 1000000 &&
+             data.wins is int && data.wins >= 0 &&
+             data.draws is int && data.draws >= 0 &&
+             data.losses is int && data.losses >= 0 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 &&
+             data.qualifiedGlobal is bool &&
+             data.nationalChampion is bool &&
+             data.visibility == 'public';
+    }
+
+    function isValidCompetition(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.compType in ['WORLD_CUP', 'NATIONS_LEAGUE', 'CONFEDERATIONS', 'LOCAL_QUALIFIER', 'CUSTOM_LEAGUE', 'DYNAMIC_30D'] &&
+             data.scope in ['GLOBAL', 'LOCAL'] &&
+             data.phase in ['QUALIFIERS', 'GROUP_STAGE', 'ROUND_OF_16', 'QUARTER_FINALS', 'SEMI_FINALS', 'FINAL'] &&
+             data.timeControlLabel is string && data.timeControlLabel.size() >= 3 && data.timeControlLabel.size() <= 20 &&
+             data.baseSeconds is int && data.baseSeconds >= 60 && data.baseSeconds <= 3600 &&
+             data.incrementSeconds is int && data.incrementSeconds >= 0 && data.incrementSeconds <= 60 &&
+             data.status in ['OPEN', 'IN_PROGRESS', 'FINISHED'] &&
+             data.visibility == 'public' &&
+             data.participantCount is int && data.participantCount >= 0 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             (!('winnerMode' in data) || data.winnerMode in ['MULTI_WINNER', 'WINNER_TAKES_ALL', 'TOP_RANKED_DEADLINE']) &&
+             (!('prizeCurrency' in data) || data.prizeCurrency in ['AOA', 'BRL', 'USD', 'EUR', 'FICHAS']) &&
+             (!('winnerPlaces' in data) || data.winnerPlaces in [1, 2, 3]) &&
+             (!('balanceSource' in data) || data.balanceSource in ['ADMIN_GRANTED', 'USER_BALANCE']) &&
+             (!('retentionFeePercent' in data) || (data.retentionFeePercent is int && data.retentionFeePercent >= 0 && data.retentionFeePercent <= 50)) &&
+             (!('entryType' in data) || data.entryType in ['FREE', 'FIXED_TICKET']) &&
+             (!('entryFeeAmount' in data) || (data.entryFeeAmount is int && data.entryFeeAmount >= 0)) &&
+             (!('entryFeeCurrency' in data) || data.entryFeeCurrency in ['AOA', 'BRL', 'EUR', 'USD']) &&
+             (!('guaranteedPrizePool' in data) || (data.guaranteedPrizePool is int && data.guaranteedPrizePool >= 0)) &&
+             (!('startingBalance' in data) || (data.startingBalance is int && data.startingBalance >= 0)) &&
+             (!('phase1StakeBalance' in data) || (data.phase1StakeBalance is int && data.phase1StakeBalance >= 0)) &&
+             (!('phase2StakeBalance' in data) || (data.phase2StakeBalance is int && data.phase2StakeBalance >= 0)) &&
+             (!('sizingMode' in data) || data.sizingMode in ['BY_BUDGET', 'BY_PLAYERS']) &&
+             (!('eligibilityMode' in data) || data.eligibilityMode in ['OPEN', 'MIN_SCORE', 'TOP_COUNTRY', 'COMBINED_AND', 'COMBINED_OR']) &&
+             (!('scoreMetric' in data) || data.scoreMetric in ['ELO', 'WORLD_CUP_POINTS']) &&
+             (!('scheduleMode' in data) || data.scheduleMode in ['FREE_MATCHMAKING', 'ROUND_ROBIN_2D']) &&
+             (!('roundIntervalDays' in data) || (data.roundIntervalDays is int && data.roundIntervalDays >= 1 && data.roundIntervalDays <= 30)) &&
+             (!('scheduleGenerated' in data) || data.scheduleGenerated is bool) &&
+             (!('totalRounds' in data) || (data.totalRounds is int && data.totalRounds >= 0 && data.totalRounds <= 500)) &&
+             (!('requiredSubscriptionPlan' in data) || data.requiredSubscriptionPlan in ['NONE', 'BRONZE', 'PRATA', 'OURO']) &&
+             (!('worldAutoFillFromCountries' in data) || data.worldAutoFillFromCountries is bool) &&
+             (!('winnerUids' in data) || (data.winnerUids is list && data.winnerUids.size() <= 3));
+    }
+
+    function isValidLeagueFixture(data) {
+      return data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.roundNumber is int && data.roundNumber >= 1 && data.roundNumber <= 500 &&
+             data.scheduledAtMs is int && data.scheduledAtMs >= 0 &&
+             data.dueAtMs is int && data.dueAtMs >= 0 &&
+             data.whiteUserId is string && data.whiteUserId.size() >= 1 && data.whiteUserId.size() <= 128 &&
+             data.whiteName is string && data.whiteName.size() >= 1 && data.whiteName.size() <= 40 &&
+             data.whiteCountry is string && data.whiteCountry.size() <= 4 &&
+             data.blackUserId is string && data.blackUserId.size() <= 128 &&
+             data.blackName is string && data.blackName.size() <= 40 &&
+             data.blackCountry is string && data.blackCountry.size() <= 4 &&
+             data.matchId is string && data.matchId.size() <= 128 &&
+             data.status in ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'BYE'] &&
+             data.winnerId is string && data.winnerId.size() <= 128 &&
+             data.resultLabel is string && data.resultLabel.size() <= 20;
+    }
+
+    function isValidCompetitionEntry(data) {
+      return data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4 &&
+             data.countryName is string && data.countryName.size() >= 2 && data.countryName.size() <= 60 &&
+             data.locality is string && data.locality.size() >= 2 && data.locality.size() <= 80 &&
+             data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 30 &&
+             data.points is int && data.points >= -10000 && data.points <= 100000 &&
+             data.played is int && data.played >= 0 &&
+             data.wins is int && data.wins >= 0 &&
+             data.draws is int && data.draws >= 0 &&
+             data.losses is int && data.losses >= 0 &&
+             data.elo is int && data.elo >= 0 && data.elo <= 5000 &&
+             data.qualified is bool &&
+             (!('leagueBalance' in data) || (data.leagueBalance is int && data.leagueBalance >= 0 && data.leagueBalance <= 100000000)) &&
+             (!('eliminated' in data) || data.eliminated is bool) &&
+             (!('eliminatedReason' in data) || (data.eliminatedReason is string && data.eliminatedReason.size() <= 40)) &&
+             (!('lastChallengeActivityAtMs' in data) || (data.lastChallengeActivityAtMs is int && data.lastChallengeActivityAtMs >= 0)) &&
+             (!('winnerRank' in data) || (data.winnerRank is int && data.winnerRank >= 0 && data.winnerRank <= 3)) &&
+             (!('participantStatus' in data) || data.participantStatus in ['ATIVO', 'RESERVA', 'ELIMINADO', 'DESCLASSIFICADO_WO']) &&
+             (!('reserveOrder' in data) || (data.reserveOrder is int && data.reserveOrder >= 0)) &&
+             (!('woCount' in data) || (data.woCount is int && data.woCount >= 0 && data.woCount <= 100)) &&
+             (!('eligibilityReason' in data) || (data.eligibilityReason is string && data.eligibilityReason.size() <= 120)) &&
+             (!('paymentTransactionId' in data) || (data.paymentTransactionId is string && data.paymentTransactionId.size() <= 128)) &&
+             (!('entryPaymentStatus' in data) || data.entryPaymentStatus in ['FREE', 'PAID', 'CREDIT_APPLIED', 'REFUND_CREDIT_ISSUED']) &&
+             (!('reserveRefundGuaranteed' in data) || data.reserveRefundGuaranteed is bool);
+    }
+
+    function isValidChatMessage(data) {
+      return data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500;
+    }
+
+    function isValidMatch(data) {
+      return data.whiteId is string && data.whiteId.size() >= 1 && data.whiteId.size() <= 128 &&
+             data.whiteName is string && data.whiteName.size() >= 1 && data.whiteName.size() <= 40 &&
+             data.whiteCountry is string && data.whiteCountry.size() >= 2 && data.whiteCountry.size() <= 4 &&
+             data.blackId is string && data.blackId.size() <= 128 &&
+             data.blackName is string && data.blackName.size() <= 40 &&
+             data.blackCountry is string && data.blackCountry.size() <= 4 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             (data.participantUids.size() == 1 || data.participantUids[1] is string) &&
+             data.visibility in ['OPEN', 'PRIVATE'] &&
+             data.matchType in ['CHAMPIONSHIP', 'LOCAL_QUALIFIER', 'PRIVATE_FRIEND', 'RANKED'] &&
+             (!('competitionId' in data) || (data.competitionId is string && data.competitionId.size() <= 128)) &&
+             (!('fixtureId' in data) || (data.fixtureId is string && data.fixtureId.size() <= 128)) &&
+             (!('groupName' in data) || (data.groupName is string && data.groupName.size() <= 30)) &&
+             (!('phase' in data) || (data.phase is string && data.phase.size() <= 30)) &&
+             data.fen is string && data.fen.size() >= 10 && data.fen.size() <= 120 &&
+             data.moves is list && data.moves.size() <= 500 &&
+             (data.moves.size() == 0 || data.moves[0] is string) &&
+             data.turn in ['WHITE', 'BLACK'] &&
+             data.status in ['WAITING', 'ACTIVE', 'FINISHED', 'CANCELLED'] &&
+             (!('winnerId' in data) || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             (!('resultReason' in data) || (data.resultReason is string && data.resultReason.size() <= 40)) &&
+             data.baseSeconds is int && data.baseSeconds >= 60 && data.baseSeconds <= 3600 &&
+             data.incrementSeconds is int && data.incrementSeconds >= 0 && data.incrementSeconds <= 60 &&
+             data.whiteTimeMs is int && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 3600000 &&
+             data.blackTimeMs is int && data.blackTimeMs >= 0 && data.blackTimeMs <= 3600000 &&
+             (!('drawOfferBy' in data) || (data.drawOfferBy is string && data.drawOfferBy.size() <= 128));
+    }
+
+    function isValidFriendship(data) {
+      return data.requesterId is string && data.requesterId.size() >= 1 && data.requesterId.size() <= 128 &&
+             data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 40 &&
+             data.requesterCountry is string && data.requesterCountry.size() >= 2 && data.requesterCountry.size() <= 4 &&
+             data.addresseeId is string && data.addresseeId.size() >= 1 && data.addresseeId.size() <= 128 &&
+             data.addresseeName is string && data.addresseeName.size() >= 1 && data.addresseeName.size() <= 40 &&
+             data.addresseeCountry is string && data.addresseeCountry.size() >= 2 && data.addresseeCountry.size() <= 4 &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.participantUids[0] is string && data.participantUids[1] is string &&
+             data.status in ['PENDING', 'ACCEPTED', 'DECLINED'];
+    }
+
+    function isValidWallet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.arenaCoins is int && data.arenaCoins >= 0 && data.arenaCoins <= 10000000 &&
+             data.totalWinningsCoins is int && data.totalWinningsCoins >= 0 && data.totalWinningsCoins <= 100000000 &&
+             data.totalWageredCoins is int && data.totalWageredCoins >= 0 && data.totalWageredCoins <= 100000000 &&
+             data.betsWon is int && data.betsWon >= 0 && data.betsWon <= 1000000 &&
+             data.betsLost is int && data.betsLost >= 0 && data.betsLost <= 1000000 &&
+             data.payoutMethod in ['NONE', 'PIX', 'MBWAY', 'MULTICAIXA', 'PAYPAL', 'BANK_TRANSFER', 'DIGITAL_WALLET'] &&
+             data.payoutKey is string && data.payoutKey.size() <= 120 &&
+             data.accountHolderName is string && data.accountHolderName.size() <= 80 &&
+             data.payoutNote is string && data.payoutNote.size() <= 160 &&
+             (!('reserveCreditAmount' in data) || (data.reserveCreditAmount is int && data.reserveCreditAmount >= 0 && data.reserveCreditAmount <= 10000000)) &&
+             (!('reserveCreditCurrency' in data) || data.reserveCreditCurrency in ['AOA', 'BRL', 'EUR', 'USD']);
+    }
+
+    function isValidWager(data) {
+      return data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40 &&
+             data.creatorCountry is string && data.creatorCountry.size() >= 2 && data.creatorCountry.size() <= 4 &&
+             data.opponentId is string && data.opponentId.size() <= 128 &&
+             data.opponentName is string && data.opponentName.size() <= 40 &&
+             data.opponentCountry is string && data.opponentCountry.size() <= 4 &&
+             data.participantUids is list && data.participantUids.size() >= 1 && data.participantUids.size() <= 2 &&
+             data.participantUids[0] is string &&
+             (data.participantUids.size() == 1 || data.participantUids[1] is string) &&
+             data.visibility in ['OPEN', 'PRIVATE'] &&
+             data.wagerMode in ['DUEL_MATCH', 'MATCH_SIDE_P2P'] &&
+             data.matchId is string && data.matchId.size() <= 128 &&
+             data.targetLabel is string && data.targetLabel.size() >= 3 && data.targetLabel.size() <= 120 &&
+             data.creatorPick in ['CREATOR', 'WHITE', 'BLACK'] &&
+             data.opponentPick in ['OPPONENT', 'WHITE', 'BLACK'] &&
+             data.stakeCoins is int && (data.stakeCoins == 0 || (data.stakeCoins >= 50 && data.stakeCoins <= 10000)) &&
+             (!('appFeePercent' in data) || (data.appFeePercent is int && data.appFeePercent >= 0 && data.appFeePercent <= 30)) &&
+             data.status in ['OPEN', 'ACCEPTED', 'SETTLED', 'CANCELLED'] &&
+             data.claimedUids is list && data.claimedUids.size() <= 2 &&
+             (data.claimedUids.size() == 0 || data.claimedUids[0] is string) &&
+             (data.claimedUids.size() < 2 || data.claimedUids[1] is string) &&
+             (!('winnerId' in data) || (data.winnerId is string && data.winnerId.size() <= 128)) &&
+             (!('settledBy' in data) || (data.settledBy is string && data.settledBy.size() <= 128));
+    }
+
+    function isValidPrediction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.targetType in ['MATCH', 'CHAMPIONSHIP'] &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.targetTitle is string && data.targetTitle.size() >= 2 && data.targetTitle.size() <= 120 &&
+             data.pickId is string && data.pickId.size() >= 1 && data.pickId.size() <= 128 &&
+             data.pickLabel is string && data.pickLabel.size() >= 2 && data.pickLabel.size() <= 80 &&
+             data.stakeCoins is int && data.stakeCoins >= 10 && data.stakeCoins <= 10000 &&
+             data.oddsTenths is int && data.oddsTenths >= 11 && data.oddsTenths <= 100 &&
+             data.potentialPayoutCoins is int && data.potentialPayoutCoins >= 10 && data.potentialPayoutCoins <= 1000000 &&
+             data.status in ['ACTIVE', 'WON', 'LOST', 'REFUNDED'] &&
+             data.payoutClaimed is bool;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+             data.role == 'ADMIN';
+    }
+
+    function isValidLeagueWinner(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.competitionTitle is string && data.competitionTitle.size() >= 2 && data.competitionTitle.size() <= 80 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.rank is int && data.rank in [1, 2, 3] &&
+              data.prizeAmount is int && data.prizeAmount >= 0 && data.prizeAmount <= 100000000 &&
+             data.prizeCurrency in ['AOA', 'BRL', 'USD', 'EUR', 'FICHAS'] &&
+             (!('prizeCredited' in data) || data.prizeCredited is bool);
+    }
+
+    function isValidLeagueNotification(data) {
+      return data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.competitionTitle is string && data.competitionTitle.size() >= 3 && data.competitionTitle.size() <= 80 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4 &&
+             data.countryRank is int && data.countryRank >= 1 && data.countryRank <= 100000 &&
+             data.playerScore is int && data.playerScore >= 0 && data.playerScore <= 100000 &&
+             data.eligibilityReason is string && data.eligibilityReason.size() >= 2 && data.eligibilityReason.size() <= 120 &&
+             data.status in ['PENDING', 'ACCEPTED_ACTIVE', 'ACCEPTED_RESERVE', 'DECLINED', 'PAYMENT_APPROVED', 'PAYMENT_REJECTED', 'RESERVE_REFUND_CREDIT'] &&
+             data.winnerPlaces is int && data.winnerPlaces in [1, 2, 3] &&
+             data.totalInvestment is int && data.totalInvestment >= 0 && data.totalInvestment <= 1000000000 &&
+             data.startingBalance is int && data.startingBalance >= 0 && data.startingBalance <= 10000000 &&
+             data.prizeCurrency in ['AOA', 'BRL', 'USD', 'EUR', 'FICHAS'] &&
+             (!('entryType' in data) || data.entryType in ['FREE', 'FIXED_TICKET']) &&
+             (!('entryFeeAmount' in data) || (data.entryFeeAmount is int && data.entryFeeAmount >= 0 && data.entryFeeAmount <= 10000000)) &&
+             (!('entryFeeCurrency' in data) || data.entryFeeCurrency in ['AOA', 'BRL', 'EUR', 'USD']) &&
+             (!('guaranteedPrizePool' in data) || (data.guaranteedPrizePool is int && data.guaranteedPrizePool >= 0 && data.guaranteedPrizePool <= 100000000));
+    }
+
+    function isValidPaymentTransaction(data) {
+      return data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 40 &&
+             data.competitionId is string && data.competitionId.size() >= 1 && data.competitionId.size() <= 128 &&
+             data.competitionTitle is string && data.competitionTitle.size() >= 2 && data.competitionTitle.size() <= 80 &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4 &&
+             data.currency in ['AOA', 'BRL', 'EUR', 'USD'] &&
+             data.amount is int && data.amount >= 0 && data.amount <= 10000000 &&
+             data.paymentMethod in ['GOOGLE_PLAY_BILLING', 'STRIPE_CHECKOUT_MBWAY', 'STRIPE_CHECKOUT_PIX', 'STRIPE_CHECKOUT_CARD', 'MULTICAIXA_EXPRESS', 'BANK_TRANSFER_IBAN', 'RESERVE_CREDIT', 'WALLET_COINS'] &&
+             data.providerId in ['GOOGLE_PLAY', 'STRIPE_WEB', 'LOCAL_ASSISTED', 'PLATFORM_CREDIT'] &&
+             data.status in ['PENDING_PROOF', 'AWAITING_ADMIN_APPROVAL', 'PENDING_BACKEND_VALIDATION', 'APPROVED', 'REJECTED', 'REFUND_CREDIT_ISSUED', 'REFUNDED'] &&
+             data.proofUrl is string && data.proofUrl.size() <= 2048 &&
+             data.proofFileName is string && data.proofFileName.size() <= 100 &&
+             data.proofMimeType is string && data.proofMimeType.size() <= 60 &&
+             data.proofSizeBytes is int && data.proofSizeBytes >= 0 && data.proofSizeBytes <= 10000000 &&
+             data.proofImageBase64 is string && data.proofImageBase64.size() <= 220000 &&
+             data.externalToken is string && data.externalToken.size() <= 512 &&
+             data.targetSlotType in ['ATIVO', 'RESERVA', 'WALLET_DEPOSIT', 'SUBSCRIPTION', 'DONATION'] &&
+             data.get('reserveRefundGuaranteed', false) is bool &&
+             data.get('walletCredited', false) is bool &&
+             data.adminNote is string && data.adminNote.size() <= 200 &&
+             data.reviewedBy is string && data.reviewedBy.size() <= 128;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.duelFeePercent is int && data.duelFeePercent >= 0 && data.duelFeePercent <= 30 &&
+             data.bronzePriceEur is int && data.bronzePriceEur >= 1 && data.bronzePriceEur <= 500 &&
+             data.bronzeMonthlyCoins is int && data.bronzeMonthlyCoins >= 50 && data.bronzeMonthlyCoins <= 100000 &&
+             data.silverPriceEur is int && data.silverPriceEur >= 1 && data.silverPriceEur <= 500 &&
+             data.silverMonthlyCoins is int && data.silverMonthlyCoins >= 50 && data.silverMonthlyCoins <= 100000 &&
+             data.goldPriceEur is int && data.goldPriceEur >= 1 && data.goldPriceEur <= 500 &&
+             data.goldMonthlyCoins is int && data.goldMonthlyCoins >= 50 && data.goldMonthlyCoins <= 100000 &&
+             (!('ibanEnabled' in data) || data.ibanEnabled is bool) &&
+             (!('multicaixaExpressEnabled' in data) || data.multicaixaExpressEnabled is bool) &&
+             (!('localAccountHolder' in data) || (data.localAccountHolder is string && data.localAccountHolder.size() <= 80)) &&
+             (!('localBankIban' in data) || (data.localBankIban is string && data.localBankIban.size() <= 50)) &&
+             (!('localMulticaixaNumber' in data) || (data.localMulticaixaNumber is string && data.localMulticaixaNumber.size() <= 30)) &&
+             data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    function isValidPartnerAd(data) {
+      return data.partnerName is string && data.partnerName.size() >= 2 && data.partnerName.size() <= 60 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.subtitle is string && data.subtitle.size() <= 200 &&
+             data.ctaText is string && data.ctaText.size() >= 2 && data.ctaText.size() <= 30 &&
+             data.targetUrl is string && data.targetUrl.size() <= 500 &&
+             data.badgeText is string && data.badgeText.size() <= 24 &&
+             data.active is bool &&
+             data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 10000 &&
+             data.createdBy is string && data.createdBy.size() <= 128;
+    }
+
+    function isValidSubscription(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() <= 40 &&
+             data.planId in ['NONE', 'BRONZE', 'PRATA', 'OURO'] &&
+             data.status in ['ACTIVE', 'CANCELLED', 'INACTIVE'] &&
+             data.priceEur is int && data.priceEur >= 0 && data.priceEur <= 500 &&
+             data.monthlyCoins is int && data.monthlyCoins >= 0 && data.monthlyCoins <= 100000 &&
+             data.adFree is bool &&
+             data.startedAtMs is int && data.startedAtMs >= 0 &&
+             data.expiresAtMs is int && data.expiresAtMs >= 0 &&
+             data.lastCoinGrantAtMs is int && data.lastCoinGrantAtMs >= 0 &&
+             data.paymentMethod is string && data.paymentMethod.size() <= 40;
+    }
+
+    function isValidPlatformRevenue(data) {
+      return data.category in ['DUEL_FEE', 'SUBSCRIPTION', 'DONATION', 'TOURNAMENT_FEE'] &&
+             data.amountCoins is int && data.amountCoins >= 0 && data.amountCoins <= 100000000 &&
+             data.amountEurCents is int && data.amountEurCents >= 0 && data.amountEurCents <= 100000000 &&
+             data.currency in ['AOA', 'BRL', 'EUR', 'USD'] &&
+             data.userId is string && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() <= 40 &&
+             data.referenceId is string && data.referenceId.size() <= 128 &&
+             data.description is string && data.description.size() <= 200;
+    }
+
+    // --- Collection Rules ---
+
+    match /players/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'countryCode', 'countryName', 'locality',
+                         'elo', 'worldCupPoints', 'wins', 'draws', 'losses', 'matchesPlayed',
+                         'qualifiedGlobal', 'nationalChampion', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'countryCode', 'countryName', 'locality',
+                         'elo', 'bestElo', 'rankingMonth',
+                         'monthlyFirstPlaces', 'monthlySecondPlaces', 'monthlyThirdPlaces', 'awardedTitleMonths',
+                         'worldCupPoints', 'wins', 'draws', 'losses', 'matchesPlayed',
+                         'qualifiedGlobal', 'nationalChampion', 'visibility', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPlayer(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPlayer(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'countryCode', 'countryName', 'locality',
+                         'elo', 'bestElo', 'rankingMonth',
+                         'monthlyFirstPlaces', 'monthlySecondPlaces', 'monthlyThirdPlaces', 'awardedTitleMonths',
+                         'worldCupPoints', 'wins', 'draws', 'losses', 'matchesPlayed',
+                         'qualifiedGlobal', 'nationalChampion', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /monthlyRankings/{monthKey} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+                       monthKey.matches('^\\d{4}-(0[1-9]|1[0-2])$') &&
+                       incoming().monthKey == monthKey &&
+                       incoming().keys().hasOnly([
+                         'monthKey',
+                         'firstUserId', 'firstDisplayName', 'firstCountryCode', 'firstElo', 'firstPoints',
+                         'secondUserId', 'secondDisplayName', 'secondCountryCode', 'secondElo', 'secondPoints',
+                         'thirdUserId', 'thirdDisplayName', 'thirdCountryCode', 'thirdElo', 'thirdPoints',
+                         'closedBy', 'closedAtMs', 'createdAt'
+                       ]) &&
+                       incoming().firstUserId is string && incoming().firstUserId.size() <= 128 &&
+                       incoming().firstDisplayName is string && incoming().firstDisplayName.size() <= 40 &&
+                       incoming().firstCountryCode is string && incoming().firstCountryCode.size() <= 4 &&
+                       incoming().firstElo is int && incoming().firstElo >= 0 && incoming().firstElo <= 5000 &&
+                       (!('firstPoints' in incoming()) || (incoming().firstPoints is int && incoming().firstPoints >= 0 && incoming().firstPoints <= 1000000)) &&
+                       incoming().secondUserId is string && incoming().secondUserId.size() <= 128 &&
+                       incoming().secondDisplayName is string && incoming().secondDisplayName.size() <= 40 &&
+                       incoming().secondCountryCode is string && incoming().secondCountryCode.size() <= 4 &&
+                       incoming().secondElo is int && incoming().secondElo >= 0 && incoming().secondElo <= 5000 &&
+                       (!('secondPoints' in incoming()) || (incoming().secondPoints is int && incoming().secondPoints >= 0 && incoming().secondPoints <= 1000000)) &&
+                       incoming().thirdUserId is string && incoming().thirdUserId.size() <= 128 &&
+                       incoming().thirdDisplayName is string && incoming().thirdDisplayName.size() <= 40 &&
+                       incoming().thirdCountryCode is string && incoming().thirdCountryCode.size() <= 4 &&
+                       incoming().thirdElo is int && incoming().thirdElo >= 0 && incoming().thirdElo <= 5000 &&
+                       (!('thirdPoints' in incoming()) || (incoming().thirdPoints is int && incoming().thirdPoints >= 0 && incoming().thirdPoints <= 1000000)) &&
+                       incoming().closedBy is string && incoming().closedBy.size() <= 128 &&
+                       incoming().closedAtMs is int && incoming().closedAtMs >= 0 &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update, delete: if isAdmin();
+    }
+
+    match /competitions/{compId} {
+      allow get: if isSignedIn() && isValidId(compId);
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isSignedIn() &&
+                       isValidId(compId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasOnly([
+                         'title', 'compType', 'scope', 'countryCode', 'countryName',
+                         'phase', 'timeControlLabel', 'baseSeconds', 'incrementSeconds',
+                         'status', 'visibility', 'participantCount', 'createdBy',
+                         'winnerMode', 'startingBalance', 'matchStakeBalance',
+                         'lossPointsPenalty', 'maxInactivityDays', 'startAtMs', 'endAtMs',
+                         'prize1st', 'prize2nd', 'prize3rd', 'prizeCurrency',
+                         'totalPoolBalance', 'totalInvestment', 'guaranteedPrizePool', 'expectedParticipants',
+                         'activeParticipantCount', 'reserveCount',
+                         'winnerPlaces', 'phase1StakeBalance', 'phase2StakeBalance',
+                         'sizingMode', 'eligibilityMode', 'minScoreRequired', 'scoreMetric',
+                         'topCountryRankLimit', 'eligibleCountryCodes', 'balanceSource',
+                         'retentionFeePercent', 'entryType', 'entryFeeAmount', 'entryFeeCurrency',
+                         'googlePlayProductId', 'localBankIban', 'localMulticaixaNumber', 'localAccountHolder',
+                         'scheduleMode', 'roundIntervalDays', 'scheduleGenerated', 'totalRounds',
+                         'requiredSubscriptionPlan', 'worldAutoFillFromCountries',
+                         'winnerUids',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidCompetition(incoming()) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().compType in ['WORLD_CUP', 'NATIONS_LEAGUE', 'CONFEDERATIONS', 'LOCAL_QUALIFIER'] &&
+                           incoming().get('winnerUids', []).size() == 0
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(compId) &&
+                       isValidCompetition(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().compType == existing().compType &&
+                       incoming().scope == existing().scope &&
+                       incoming().visibility == existing().visibility &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'phase', 'timeControlLabel', 'baseSeconds', 'incrementSeconds',
+                             'status', 'participantCount', 'activeParticipantCount', 'reserveCount',
+                             'winnerMode', 'startingBalance',
+                             'matchStakeBalance', 'lossPointsPenalty', 'maxInactivityDays',
+                             'startAtMs', 'endAtMs', 'prize1st', 'prize2nd', 'prize3rd',
+                             'prizeCurrency', 'totalPoolBalance', 'totalInvestment', 'guaranteedPrizePool',
+                             'expectedParticipants', 'winnerPlaces', 'phase1StakeBalance', 'phase2StakeBalance',
+                             'sizingMode', 'eligibilityMode', 'minScoreRequired', 'scoreMetric',
+                             'topCountryRankLimit', 'eligibleCountryCodes', 'balanceSource',
+                             'retentionFeePercent', 'entryType', 'entryFeeAmount', 'entryFeeCurrency',
+                             'googlePlayProductId', 'localBankIban', 'localMulticaixaNumber', 'localAccountHolder',
+                             'scheduleMode', 'roundIntervalDays', 'scheduleGenerated', 'totalRounds',
+                             'requiredSubscriptionPlan', 'worldAutoFillFromCountries',
+                             'winnerUids', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().status != 'FINISHED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'participantCount', 'activeParticipantCount', 'reserveCount',
+                             'totalPoolBalance', 'phase', 'status', 'scheduleGenerated', 'totalRounds', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(compId);
+
+      match /entries/{entryId} {
+        allow get: if isSignedIn() && isValidId(compId) && isValidId(entryId);
+        allow list: if isSignedIn() && isValidId(compId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(compId) &&
+                         isValidId(entryId) &&
+                         incoming().userId == entryId &&
+                         (entryId == request.auth.uid || isAdmin()) &&
+                         incoming().competitionId == compId &&
+                         incoming().keys().hasAll([
+                           'competitionId', 'userId', 'displayName', 'countryCode', 'countryName',
+                           'locality', 'groupName', 'points', 'played', 'wins', 'draws', 'losses',
+                           'elo', 'qualified', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'competitionId', 'userId', 'displayName', 'countryCode', 'countryName',
+                           'locality', 'groupName', 'points', 'played', 'wins', 'draws', 'losses',
+                           'elo', 'qualified', 'leagueBalance', 'eliminated', 'eliminatedReason',
+                           'lastChallengeActivityAtMs', 'winnerRank', 'participantStatus',
+                           'reserveOrder', 'woCount', 'eligibilityReason',
+                           'paymentTransactionId', 'entryPaymentStatus', 'reserveRefundGuaranteed',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         (!('winnerRank' in incoming()) || incoming().winnerRank == 0) &&
+                         (!('participantStatus' in incoming()) || incoming().participantStatus in ['ATIVO', 'RESERVA']) &&
+                         (!('woCount' in incoming()) || incoming().woCount == 0) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCompetitionEntry(incoming()) &&
+                         exists(/databases/$(database)/documents/competitions/$(compId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(compId) &&
+                         isValidId(entryId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().competitionId == existing().competitionId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCompetitionEntry(incoming()) &&
+                         (
+                           (
+                             isAdmin() &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'points', 'played', 'wins', 'draws', 'losses', 'elo',
+                               'qualified', 'groupName', 'leagueBalance', 'eliminated',
+                               'eliminatedReason', 'lastChallengeActivityAtMs', 'winnerRank',
+                               'participantStatus', 'reserveOrder', 'woCount', 'eligibilityReason',
+                               'paymentTransactionId', 'entryPaymentStatus', 'reserveRefundGuaranteed',
+                               'updatedAt'
+                             ])
+                           ) ||
+                           (
+                             entryId == request.auth.uid &&
+                             existing().userId == request.auth.uid &&
+                             (!('participantStatus' in incoming()) ||
+                               !('participantStatus' in existing()) ||
+                               incoming().participantStatus == existing().participantStatus ||
+                               incoming().participantStatus in ['ELIMINADO', 'DESCLASSIFICADO_WO']) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'points', 'played', 'wins', 'draws', 'losses', 'elo',
+                               'qualified', 'groupName', 'displayName', 'countryCode',
+                               'countryName', 'locality', 'leagueBalance', 'eliminated',
+                               'eliminatedReason', 'lastChallengeActivityAtMs',
+                               'participantStatus', 'updatedAt'
+                             ])
+                           )
+                         );
+
+        allow delete: if isAdmin() && isValidId(compId) && isValidId(entryId);
+      }
+
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(compId) && isValidId(msgId);
+        allow list: if isSignedIn() && isValidId(compId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(compId) &&
+                         isValidId(msgId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().competitionId == compId &&
+                         incoming().keys().hasAll([
+                           'competitionId', 'senderId', 'senderName', 'countryCode', 'text', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'competitionId', 'senderId', 'senderName', 'countryCode', 'text', 'createdAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidChatMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/competitions/$(compId));
+
+        allow delete: if isAdmin() && isValidId(compId) && isValidId(msgId);
+      }
+
+      match /fixtures/{fixtureId} {
+        allow get: if isSignedIn() && isValidId(compId) && isValidId(fixtureId);
+        allow list: if isSignedIn() && isValidId(compId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(compId) &&
+                         isValidId(fixtureId) &&
+                         incoming().competitionId == compId &&
+                         incoming().keys().hasAll([
+                           'competitionId', 'roundNumber', 'scheduledAtMs', 'dueAtMs',
+                           'whiteUserId', 'whiteName', 'whiteCountry', 'blackUserId',
+                           'blackName', 'blackCountry', 'matchId', 'status', 'winnerId',
+                           'resultLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'competitionId', 'roundNumber', 'scheduledAtMs', 'dueAtMs',
+                           'whiteUserId', 'whiteName', 'whiteCountry', 'blackUserId',
+                           'blackName', 'blackCountry', 'matchId', 'status', 'winnerId',
+                           'resultLabel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidLeagueFixture(incoming()) &&
+                         exists(/databases/$(database)/documents/competitions/$(compId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(compId) &&
+                         isValidId(fixtureId) &&
+                         incoming().competitionId == existing().competitionId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidLeagueFixture(incoming()) &&
+                         (
+                           isAdmin() ||
+                           request.auth.uid == existing().whiteUserId ||
+                           request.auth.uid == existing().blackUserId
+                         ) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'matchId', 'status', 'winnerId', 'resultLabel',
+                           'scheduledAtMs', 'dueAtMs', 'updatedAt'
+                         ]);
+
+        allow delete: if isAdmin() && isValidId(compId) && isValidId(fixtureId);
+      }
+    }
+
+    match /matches/{matchId} {
+      allow get: if isSignedIn() &&
+                    isValidId(matchId) &&
+                    (existing().visibility == 'OPEN' || request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'OPEN' || request.auth.uid in resource.data.participantUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       incoming().whiteId == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().status == 'WAITING' &&
+                       incoming().keys().hasAll([
+                         'whiteId', 'whiteName', 'whiteCountry', 'blackId', 'blackName', 'blackCountry',
+                         'participantUids', 'visibility', 'matchType', 'fen', 'moves', 'turn',
+                         'status', 'baseSeconds', 'incrementSeconds', 'whiteTimeMs', 'blackTimeMs',
+                         'lastMoveAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'whiteId', 'whiteName', 'whiteCountry', 'blackId', 'blackName', 'blackCountry',
+                         'participantUids', 'visibility', 'matchType', 'competitionId', 'fixtureId', 'groupName',
+                         'phase', 'fen', 'moves', 'turn', 'status', 'winnerId', 'resultReason',
+                         'baseSeconds', 'incrementSeconds', 'whiteTimeMs', 'blackTimeMs',
+                         'drawOfferBy', 'lastMoveAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().lastMoveAt) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMatch(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       existing().status != 'FINISHED' &&
+                       existing().status != 'CANCELLED' &&
+                       isValidMatch(incoming()) &&
+                       incoming().whiteId == existing().whiteId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().matchType == existing().matchType &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().baseSeconds == existing().baseSeconds &&
+                       incoming().incrementSeconds == existing().incrementSeconds &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Join open waiting match as Black
+                         (
+                           existing().status == 'WAITING' &&
+                           existing().visibility == 'OPEN' &&
+                           existing().blackId == '' &&
+                           request.auth.uid != existing().whiteId &&
+                           incoming().blackId == request.auth.uid &&
+                           incoming().participantUids.size() == 2 &&
+                           incoming().participantUids[0] == existing().whiteId &&
+                           incoming().participantUids[1] == request.auth.uid &&
+                           incoming().status == 'ACTIVE' &&
+                           isValidTimestamp(incoming().lastMoveAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'blackId', 'blackName', 'blackCountry', 'participantUids',
+                             'status', 'lastMoveAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Accept private match invite as Black
+                         (
+                           existing().status == 'WAITING' &&
+                           existing().visibility == 'PRIVATE' &&
+                           request.auth.uid == existing().blackId &&
+                           incoming().status == 'ACTIVE' &&
+                           isValidTimestamp(incoming().lastMoveAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'lastMoveAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Cancel waiting match (creator or invited friend)
+                         (
+                           existing().status == 'WAITING' &&
+                           (request.auth.uid == existing().whiteId || request.auth.uid == existing().blackId) &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action 4: Play move, offer/accept draw, resign, or finish active match
+                         (
+                           existing().status == 'ACTIVE' &&
+                           request.auth.uid in existing().participantUids &&
+                           incoming().blackId == existing().blackId &&
+                           incoming().participantUids == existing().participantUids &&
+                           isValidTimestamp(incoming().lastMoveAt) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'fen', 'moves', 'turn', 'status', 'winnerId', 'resultReason',
+                             'whiteTimeMs', 'blackTimeMs', 'drawOfferBy', 'lastMoveAt', 'updatedAt'
+                           ])
+                         )
+                       );
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() &&
+                    isValidId(friendshipId) &&
+                    request.auth.uid in existing().participantUids;
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(friendshipId) &&
+                       incoming().requesterId == request.auth.uid &&
+                       incoming().addresseeId != request.auth.uid &&
+                       incoming().participantUids.size() == 2 &&
+                       incoming().participantUids[0] == incoming().requesterId &&
+                       incoming().participantUids[1] == incoming().addresseeId &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll([
+                         'requesterId', 'requesterName', 'requesterCountry',
+                         'addresseeId', 'addresseeName', 'addresseeCountry',
+                         'participantUids', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'requesterId', 'requesterName', 'requesterCountry',
+                         'addresseeId', 'addresseeName', 'addresseeCountry',
+                         'participantUids', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidFriendship(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(friendshipId) &&
+                       existing().status == 'PENDING' &&
+                       request.auth.uid == existing().addresseeId &&
+                       incoming().requesterId == existing().requesterId &&
+                       incoming().addresseeId == existing().addresseeId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidFriendship(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(friendshipId) &&
+                       request.auth.uid in existing().participantUids;
+    }
+
+    match /wallets/{userId} {
+      // Strictly owner-only for normal users; admins can get a single wallet ONLY when
+      // the user has a verified finished-league winner record in /leagueWinners/{userId}.
+      // Listing /wallets is always denied.
+      allow get: if isSignedIn() &&
+                    isValidId(userId) &&
+                    (
+                      request.auth.uid == userId ||
+                      (isAdmin() && exists(/databases/$(database)/documents/leagueWinners/$(userId)))
+                    );
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().arenaCoins == 0 &&
+                       incoming().totalWinningsCoins == 0 &&
+                       incoming().totalWageredCoins == 0 &&
+                       incoming().betsWon == 0 &&
+                       incoming().betsLost == 0 &&
+                       incoming().keys().hasAll([
+                         'userId', 'arenaCoins', 'totalWinningsCoins', 'totalWageredCoins',
+                         'betsWon', 'betsLost', 'payoutMethod', 'payoutKey',
+                         'accountHolderName', 'payoutNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'arenaCoins', 'totalWinningsCoins', 'totalWageredCoins',
+                         'betsWon', 'betsLost', 'payoutMethod', 'payoutKey',
+                         'accountHolderName', 'payoutNote', 'reserveCreditAmount',
+                         'reserveCreditCurrency', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidWallet(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidWallet(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'arenaCoins', 'totalWinningsCoins', 'totalWageredCoins',
+                         'betsWon', 'betsLost', 'payoutMethod', 'payoutKey',
+                         'accountHolderName', 'payoutNote', 'reserveCreditAmount',
+                         'reserveCreditCurrency', 'updatedAt'
+                       ]);
+    }
+
+    match /wagers/{wagerId} {
+      allow get: if isSignedIn() &&
+                    isValidId(wagerId) &&
+                    (existing().visibility == 'OPEN' || request.auth.uid in existing().participantUids);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'OPEN' || request.auth.uid in resource.data.participantUids);
+
+      allow create: if isSignedIn() &&
+                       isValidId(wagerId) &&
+                       incoming().creatorId == request.auth.uid &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().status == 'OPEN' &&
+                       incoming().claimedUids.size() == 0 &&
+                       incoming().keys().hasAll([
+                         'creatorId', 'creatorName', 'creatorCountry',
+                         'opponentId', 'opponentName', 'opponentCountry',
+                         'participantUids', 'visibility', 'wagerMode', 'matchId',
+                         'targetLabel', 'creatorPick', 'opponentPick', 'stakeCoins',
+                         'status', 'claimedUids', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'creatorId', 'creatorName', 'creatorCountry',
+                         'opponentId', 'opponentName', 'opponentCountry',
+                         'participantUids', 'visibility', 'wagerMode', 'matchId',
+                         'targetLabel', 'creatorPick', 'opponentPick', 'stakeCoins',
+                         'appFeePercent', 'status', 'winnerId', 'settledBy', 'claimedUids',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidWager(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(wagerId) &&
+                       existing().status != 'CANCELLED' &&
+                       isValidWager(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().wagerMode == existing().wagerMode &&
+                       incoming().matchId == existing().matchId &&
+                       incoming().stakeCoins == existing().stakeCoins &&
+                       incoming().creatorPick == existing().creatorPick &&
+                       incoming().opponentPick == existing().opponentPick &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Accept an open or targeted P2P wager
+                         (
+                           existing().status == 'OPEN' &&
+                           request.auth.uid != existing().creatorId &&
+                           (existing().opponentId == '' || existing().opponentId == request.auth.uid) &&
+                           incoming().opponentId == request.auth.uid &&
+                           incoming().participantUids.size() == 2 &&
+                           incoming().participantUids[0] == existing().creatorId &&
+                           incoming().participantUids[1] == request.auth.uid &&
+                           incoming().status == 'ACCEPTED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'opponentId', 'opponentName', 'opponentCountry',
+                             'participantUids', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Cancel an open wager before acceptance
+                         (
+                           existing().status == 'OPEN' &&
+                           request.auth.uid in existing().participantUids &&
+                           incoming().status == 'CANCELLED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action 3: Settle an accepted wager after match finishes
+                         (
+                           existing().status == 'ACCEPTED' &&
+                           request.auth.uid in existing().participantUids &&
+                           incoming().opponentId == existing().opponentId &&
+                           incoming().participantUids == existing().participantUids &&
+                           incoming().status == 'SETTLED' &&
+                           incoming().winnerId is string && incoming().winnerId.size() >= 1 &&
+                           incoming().settledBy == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'winnerId', 'settledBy', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Eligible winner or draw participant claims settled payout once
+                         (
+                           existing().status == 'SETTLED' &&
+                           incoming().status == 'SETTLED' &&
+                           incoming().winnerId == existing().winnerId &&
+                           incoming().opponentId == existing().opponentId &&
+                           incoming().participantUids == existing().participantUids &&
+                           !(request.auth.uid in existing().claimedUids) &&
+                           (request.auth.uid == existing().winnerId ||
+                             (existing().winnerId == 'DRAW' && request.auth.uid in existing().participantUids)) &&
+                           incoming().claimedUids.hasAll(existing().claimedUids) &&
+                           request.auth.uid in incoming().claimedUids &&
+                           incoming().claimedUids.size() == existing().claimedUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'claimedUids', 'updatedAt'
+                           ])
+                         )
+                       );
+    }
+
+    match /predictions/{predictionId} {
+      allow get: if isSignedIn() && isValidId(predictionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(predictionId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'ACTIVE' &&
+                       incoming().payoutClaimed == false &&
+                       incoming().keys().hasAll([
+                         'userId', 'targetType', 'targetId', 'targetTitle',
+                         'pickId', 'pickLabel', 'stakeCoins', 'oddsTenths',
+                         'potentialPayoutCoins', 'status', 'payoutClaimed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'targetType', 'targetId', 'targetTitle',
+                         'pickId', 'pickLabel', 'stakeCoins', 'oddsTenths',
+                         'potentialPayoutCoins', 'status', 'payoutClaimed',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPrediction(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(predictionId) &&
+                       existing().status == 'ACTIVE' &&
+                       request.auth.uid == existing().userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().targetType == existing().targetType &&
+                       incoming().targetId == existing().targetId &&
+                       incoming().pickId == existing().pickId &&
+                       incoming().stakeCoins == existing().stakeCoins &&
+                       incoming().oddsTenths == existing().oddsTenths &&
+                       incoming().potentialPayoutCoins == existing().potentialPayoutCoins &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPrediction(incoming()) &&
+                       incoming().status in ['WON', 'LOST', 'REFUNDED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'payoutClaimed', 'updatedAt'
+                       ]);
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdminEmail());
+      allow list: if isAdminEmail();
+
+      allow create: if isAdminEmail() &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'email', 'role', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'role', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidAdminDoc(incoming());
+
+      allow update: if isAdminEmail() &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidAdminDoc(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+
+      allow delete: if isAdminEmail() && isValidId(userId);
+    }
+
+    match /leagueWinners/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isAdmin() || request.auth.uid == userId);
+      allow list: if isSignedIn() && (isAdminEmail() || resource.data.userId == request.auth.uid);
+
+      allow create: if isAdmin() &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'competitionId', 'competitionTitle', 'displayName',
+                         'rank', 'prizeAmount', 'prizeCurrency', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'competitionId', 'competitionTitle', 'displayName',
+                         'rank', 'prizeAmount', 'prizeCurrency', 'prizeCredited', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidLeagueWinner(incoming()) &&
+                       get(/databases/$(database)/documents/competitions/$(incoming().competitionId)).data.status == 'FINISHED' &&
+                       userId in get(/databases/$(database)/documents/competitions/$(incoming().competitionId)).data.winnerUids &&
+                       exists(/databases/$(database)/documents/competitions/$(incoming().competitionId)/entries/$(userId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidLeagueWinner(incoming()) &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'competitionId', 'competitionTitle', 'displayName',
+                             'rank', 'prizeAmount', 'prizeCurrency', 'prizeCredited', 'updatedAt'
+                           ]) &&
+                           get(/databases/$(database)/documents/competitions/$(incoming().competitionId)).data.status == 'FINISHED' &&
+                           userId in get(/databases/$(database)/documents/competitions/$(incoming().competitionId)).data.winnerUids &&
+                           exists(/databases/$(database)/documents/competitions/$(incoming().competitionId)/entries/$(userId))
+                         ) ||
+                         (
+                           request.auth.uid == userId &&
+                           (!('prizeCredited' in existing()) || existing().prizeCredited == false) &&
+                           incoming().prizeCredited == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['prizeCredited', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /leagueNotifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (isAdmin() || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isAdmin() &&
+                       isValidId(notifId) &&
+                       incoming().keys().hasAll([
+                         'competitionId', 'competitionTitle', 'userId', 'displayName', 'countryCode',
+                         'countryRank', 'playerScore', 'eligibilityReason', 'status', 'winnerPlaces',
+                         'totalInvestment', 'startingBalance', 'prizeCurrency', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'competitionId', 'competitionTitle', 'userId', 'displayName', 'countryCode',
+                         'countryRank', 'playerScore', 'eligibilityReason', 'status', 'winnerPlaces',
+                         'totalInvestment', 'startingBalance', 'prizeCurrency',
+                         'entryType', 'entryFeeAmount', 'entryFeeCurrency', 'guaranteedPrizePool',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidLeagueNotification(incoming()) &&
+                       exists(/databases/$(database)/documents/competitions/$(incoming().competitionId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(notifId) &&
+                       isValidLeagueNotification(incoming()) &&
+                       incoming().competitionId == existing().competitionId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (isAdmin() || existing().userId == request.auth.uid) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'eligibilityReason', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(notifId);
+    }
+
+    match /paymentTransactions/{txId} {
+      allow get: if isSignedIn() &&
+                    isValidId(txId) &&
+                    (isAdmin() || existing().userId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(txId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().reviewedBy == '' &&
+                       incoming().keys().hasAll([
+                         'referenceCode', 'competitionId', 'competitionTitle', 'userId',
+                         'displayName', 'countryCode', 'currency', 'amount', 'paymentMethod',
+                         'providerId', 'status', 'proofUrl', 'proofFileName', 'proofMimeType',
+                         'proofSizeBytes', 'proofImageBase64', 'externalToken', 'targetSlotType',
+                         'adminNote', 'reviewedBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'referenceCode', 'competitionId', 'competitionTitle', 'userId',
+                         'displayName', 'countryCode', 'currency', 'amount', 'paymentMethod',
+                         'providerId', 'status', 'proofUrl', 'proofFileName', 'proofMimeType',
+                         'proofSizeBytes', 'proofImageBase64', 'externalToken', 'targetSlotType',
+                         'reserveRefundGuaranteed', 'walletCredited', 'adminNote', 'reviewedBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().get('walletCredited', false) == false &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPaymentTransaction(incoming()) &&
+                       (
+                         incoming().competitionId in ['WALLET_DEPOSIT', 'SUBSCRIPTION', 'DONATION'] ||
+                         exists(/databases/$(database)/documents/competitions/$(incoming().competitionId))
+                       ) &&
+                       (
+                         (incoming().providerId == 'LOCAL_ASSISTED' &&
+                           incoming().status in ['PENDING_PROOF', 'AWAITING_ADMIN_APPROVAL']) ||
+                         (incoming().providerId == 'PLATFORM_CREDIT' &&
+                           incoming().paymentMethod in ['RESERVE_CREDIT', 'WALLET_COINS'] &&
+                           incoming().status == 'APPROVED') ||
+                         (incoming().providerId in ['GOOGLE_PLAY', 'STRIPE_WEB'] &&
+                           incoming().status in ['PENDING_BACKEND_VALIDATION', 'APPROVED'])
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(txId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().competitionId == existing().competitionId &&
+                       incoming().referenceCode == existing().referenceCode &&
+                       incoming().amount == existing().amount &&
+                       incoming().currency == existing().currency &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPaymentTransaction(incoming()) &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'targetSlotType', 'reserveRefundGuaranteed', 'adminNote', 'reviewedBy', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status in ['PENDING_PROOF', 'REJECTED'] &&
+                           incoming().status == 'AWAITING_ADMIN_APPROVAL' &&
+                           incoming().reviewedBy == '' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'proofUrl', 'proofFileName', 'proofMimeType', 'proofSizeBytes',
+                             'proofImageBase64', 'status', 'reviewedBy', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'REFUND_CREDIT_ISSUED' &&
+                           incoming().status == 'REFUNDED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'adminNote', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'APPROVED' &&
+                           existing().get('walletCredited', false) == false &&
+                           incoming().walletCredited == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'walletCredited', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           existing().userId == request.auth.uid &&
+                           existing().providerId == 'STRIPE_WEB' &&
+                           existing().status == 'PENDING_BACKEND_VALIDATION' &&
+                           incoming().status in ['APPROVED', 'REJECTED'] &&
+                           incoming().reviewedBy == 'stripe_auto' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'adminNote', 'reviewedBy', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    match /platformConfig/{docId} {
+      allow get, list: if isSignedIn() && isValidId(docId);
+      allow create, update: if isAdmin() &&
+                               isValidId(docId) &&
+                               incoming().keys().hasOnly([
+                                 'duelFeePercent', 'bronzePriceEur', 'bronzeMonthlyCoins',
+                                 'silverPriceEur', 'silverMonthlyCoins', 'goldPriceEur',
+                                 'goldMonthlyCoins', 'ibanEnabled', 'multicaixaExpressEnabled',
+                                 'localAccountHolder', 'localBankIban', 'localMulticaixaNumber',
+                                 'updatedBy', 'updatedAt'
+                               ]) &&
+                               isValidTimestamp(incoming().updatedAt) &&
+                               isValidPlatformConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /partnerAds/{adId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() &&
+                       isValidId(adId) &&
+                       incoming().keys().hasAll([
+                         'partnerName', 'title', 'subtitle', 'ctaText', 'targetUrl',
+                         'badgeText', 'active', 'displayOrder', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'partnerName', 'title', 'subtitle', 'ctaText', 'targetUrl',
+                         'badgeText', 'active', 'displayOrder', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPartnerAd(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(adId) &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidPartnerAd(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'partnerName', 'title', 'subtitle', 'ctaText', 'targetUrl',
+                         'badgeText', 'active', 'displayOrder', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(adId);
+    }
+
+    match /subscriptions/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'planId', 'status', 'priceEur',
+                         'monthlyCoins', 'adFree', 'startedAtMs', 'expiresAtMs',
+                         'lastCoinGrantAtMs', 'paymentMethod', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'planId', 'status', 'priceEur',
+                         'monthlyCoins', 'adFree', 'startedAtMs', 'expiresAtMs',
+                         'lastCoinGrantAtMs', 'paymentMethod', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidSubscription(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidSubscription(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'planId', 'status', 'priceEur',
+                         'monthlyCoins', 'adFree', 'startedAtMs', 'expiresAtMs',
+                         'lastCoinGrantAtMs', 'paymentMethod', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /platformRevenue/{revId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(revId) &&
+                       (incoming().userId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll([
+                         'category', 'amountCoins', 'amountEurCents', 'currency',
+                         'userId', 'userName', 'referenceId', 'description', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'category', 'amountCoins', 'amountEurCents', 'currency',
+                         'userId', 'userName', 'referenceId', 'description', 'createdAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidPlatformRevenue(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

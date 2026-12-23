@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Cinzel";
+  src: url("/fonts/cinzel.ttf") format("truetype");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains_mono.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg-obsidian: #f6f7f9;
+  --surface-charcoal: #ffffff;
+  --surface-variant: #eceff4;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-subtle: #d1d5db;
+  --gold-accent: #9a6f04;
+  --gold-soft: #fde68a;
+  --emerald-accent: #047857;
+  --emerald-soft: #d1fae5;
+  --danger-accent: #dc2626;
+  --board-light: #e7dbc6;
+  --board-dark: #7d5b3e;
+}
+
+.dark {
+  --bg-obsidian: #0b0f14;
+  --surface-charcoal: #131922;
+  --surface-variant: #1c2430;
+  --text-primary: #f5f7fa;
+  --text-secondary: #9ba5b4;
+  --border-subtle: #2b3544;
+  --gold-accent: #f5c451;
+  --gold-soft: #423108;
+  --emerald-accent: #10b981;
+  --emerald-soft: #064e3b;
+  --danger-accent: #ef4444;
+  --board-light: #ebd9b8;
+  --board-dark: #876342;
+}
+
+body {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: "Cinzel", Georgia, serif;
+}
+
+.font-mono-clock {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(155, 165, 180, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(155, 165, 180, 0.5);
+}

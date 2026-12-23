@@ -1,6 +1,14 @@
 {
   "name": "xadrez-mundial-website",
   "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "xadrezmundial.efglobaltech.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "html_handling": "drop-trailing-slash",

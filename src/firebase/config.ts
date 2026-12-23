@@ -33,7 +33,7 @@ export const BOOTSTRAP_ADMIN_EMAILS = new Set([
   'estefanio.escolar@gmail.com',
 ]);
 
-export const SUPPORT_EMAIL = 'estefanio.escolar@gmail.com';
+export const SUPPORT_EMAIL = 'xadrezmundial@efglobaltech.com';
 export const APP_PACKAGE_ID = 'com.aistudio.xadrezmundial.qrzvkp';
 
 const app: FirebaseApp = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);

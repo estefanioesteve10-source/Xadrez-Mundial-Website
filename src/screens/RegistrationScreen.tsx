@@ -219,7 +219,7 @@ export function RegistrationScreen({
         <div className="pt-3 border-t border-[var(--border-subtle)]/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
           <div className="flex flex-wrap items-center gap-3">
             <a
-              href={`${import.meta.env.BASE_URL}privacidade.html`}
+              href={`${import.meta.env.BASE_URL}privacidade`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline"
@@ -227,7 +227,15 @@ export function RegistrationScreen({
               Política de Privacidade
             </a>
             <a
-              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
+              href={`${import.meta.env.BASE_URL}termos`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--gold-accent)] hover:underline"
+            >
+              Termos de Uso
+            </a>
+            <a
+              href={`${import.meta.env.BASE_URL}excluir-conta`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--danger-accent)] hover:underline"

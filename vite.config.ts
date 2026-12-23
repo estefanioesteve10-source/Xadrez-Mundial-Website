@@ -15,6 +15,8 @@ function staticLegalRoutesPlugin(): Plugin {
 
       if (pathname === '/privacidade' || pathname === '/privacidade/') {
         req.url = '/privacidade.html';
+      } else if (pathname === '/termos' || pathname === '/termos/') {
+        req.url = '/termos.html';
       } else if (pathname === '/excluir-conta' || pathname === '/excluir-conta/') {
         req.url = '/excluir-conta.html';
       } else if (pathname === '/app-ads.txt') {

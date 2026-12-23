@@ -1013,7 +1013,7 @@ export default function App() {
           )}
           <div className="pt-2 border-t border-[var(--border-subtle)]/70 flex flex-col gap-1 px-1 text-[11px] text-[var(--text-secondary)]">
             <a
-              href={`${import.meta.env.BASE_URL}privacidade.html`}
+              href={`${import.meta.env.BASE_URL}privacidade`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline transition"
@@ -1021,7 +1021,15 @@ export default function App() {
               Política de Privacidade
             </a>
             <a
-              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
+              href={`${import.meta.env.BASE_URL}termos`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--gold-accent)] hover:underline transition"
+            >
+              Termos de Uso
+            </a>
+            <a
+              href={`${import.meta.env.BASE_URL}excluir-conta`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline transition"
@@ -1550,7 +1558,7 @@ export default function App() {
               Privacidade no App
             </button>
             <a
-              href={`${import.meta.env.BASE_URL}privacidade.html`}
+              href={`${import.meta.env.BASE_URL}privacidade`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline"
@@ -1558,7 +1566,15 @@ export default function App() {
               Política de Privacidade
             </a>
             <a
-              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
+              href={`${import.meta.env.BASE_URL}termos`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--gold-accent)] hover:underline"
+            >
+              Termos de Uso
+            </a>
+            <a
+              href={`${import.meta.env.BASE_URL}excluir-conta`}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:text-[var(--gold-accent)] hover:underline"

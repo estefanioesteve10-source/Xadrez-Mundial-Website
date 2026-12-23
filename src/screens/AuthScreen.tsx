@@ -153,13 +153,19 @@ export function AuthScreen({
         </div>
         <div className="flex flex-wrap items-center justify-center gap-4">
           <a
-            href={`${import.meta.env.BASE_URL}privacidade.html`}
+            href={`${import.meta.env.BASE_URL}privacidade`}
             className="hover:text-[var(--gold-accent)] hover:underline transition"
           >
             Política de Privacidade
           </a>
           <a
-            href={`${import.meta.env.BASE_URL}excluir-conta.html`}
+            href={`${import.meta.env.BASE_URL}termos`}
+            className="hover:text-[var(--gold-accent)] hover:underline transition"
+          >
+            Termos de Uso
+          </a>
+          <a
+            href={`${import.meta.env.BASE_URL}excluir-conta`}
             className="hover:text-[var(--gold-accent)] hover:underline transition"
           >
             Excluir Conta e Dados

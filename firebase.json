@@ -24,6 +24,10 @@
         "destination": "/privacidade.html"
       },
       {
+        "source": "/termos",
+        "destination": "/termos.html"
+      },
+      {
         "source": "/excluir-conta",
         "destination": "/excluir-conta.html"
       },

@@ -51,20 +51,28 @@ export function GdprConsentModal({
               Ler Política de Privacidade
             </button>
             <a
-              href={`${import.meta.env.BASE_URL}privacidade.html`}
+              href={`${import.meta.env.BASE_URL}privacidade`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
             >
-              Documento público
+              /privacidade
             </a>
             <a
-              href={`${import.meta.env.BASE_URL}excluir-conta.html`}
+              href={`${import.meta.env.BASE_URL}termos`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
             >
-              Excluir conta
+              /termos
+            </a>
+            <a
+              href={`${import.meta.env.BASE_URL}excluir-conta`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+            >
+              /excluir-conta
             </a>
           </div>
           <button

@@ -55,6 +55,7 @@ export function ArenaHomeScreen({
   onCancelMatch,
   onOpenMatch,
   onOpenWallet,
+  onOpenSubscription,
   onOpenCompetitions,
   onOpenOfflineTraining,
   onRespondNotification,
@@ -80,6 +81,7 @@ export function ArenaHomeScreen({
   onCancelMatch: (matchId: string) => void;
   onOpenMatch: (matchId: string) => void;
   onOpenWallet: () => void;
+  onOpenSubscription?: () => void;
   onOpenCompetitions: () => void;
   onOpenOfflineTraining: () => void;
   onRespondNotification: (
@@ -287,7 +289,11 @@ export function ArenaHomeScreen({
       )}
 
       {/* Partner Ad Carousel */}
-      <PartnerAdCarousel ads={partnerAds} subscription={subscription} />
+      <PartnerAdCarousel
+        ads={partnerAds}
+        subscription={subscription}
+        onOpenSubscription={onOpenSubscription}
+      />
 
       {/* National Status & Quick Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

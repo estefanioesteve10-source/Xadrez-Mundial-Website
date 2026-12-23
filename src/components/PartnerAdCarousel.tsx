@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
-import { ExternalLink, Megaphone, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  ExternalLink,
+  Megaphone,
+} from 'lucide-react';
 import { ClubSubscription, PartnerAd } from '../data/models';
 import { isSafeExternalHttpsUrl } from '../payment/paymentProvider';
 
 export function PartnerAdCarousel({
   ads,
   subscription,
+  onOpenSubscription,
 }: {
   ads: PartnerAd[];
   subscription: ClubSubscription | null;
+  onOpenSubscription?: () => void;
 }) {
   const activeAds = ads.filter((a) => a.active);
   const [idx, setIdx] = useState(0);
@@ -26,7 +34,48 @@ export function PartnerAdCarousel({
     return () => clearInterval(timer);
   }, [activeAds.length]);
 
-  if (isAdFree || activeAds.length === 0) return null;
+  // Active Clube VIP subscribers never see ads
+  if (isAdFree) return null;
+
+  // Fallback house ad for free-tier users when no partner ads are configured yet
+  if (activeAds.length === 0) {
+    return (
+      <div className="rounded-2xl border border-[var(--gold-accent)]/30 bg-[var(--surface-charcoal)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--gold-soft)] text-[var(--gold-accent)] flex items-center justify-center shrink-0">
+            <Megaphone className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-accent)]">
+                ANÚNCIO • PLANO GRATUITO
+              </span>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">
+                Clube Xadrez Mundial
+              </span>
+            </div>
+            <h4 className="text-sm font-bold text-[var(--text-primary)] mt-0.5">
+              Jogue sem anúncios e receba Moedas da Arena todo mês
+            </h4>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Assine o Clube Bronze, Prata ou Ouro para remover anúncios e liberar ligas exclusivas.
+            </p>
+          </div>
+        </div>
+
+        {onOpenSubscription && (
+          <button
+            type="button"
+            onClick={onOpenSubscription}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--gold-accent)] text-[#111318] text-xs font-bold hover:opacity-90 transition cursor-pointer shrink-0 self-end sm:self-center"
+          >
+            <Crown className="w-3.5 h-3.5" />
+            <span>Ver Assinaturas</span>
+          </button>
+        )}
+      </div>
+    );
+  }
 
   const current = activeAds[idx % activeAds.length];
   const safeHref = isSafeExternalHttpsUrl(current.targetUrl) ? current.targetUrl : undefined;
@@ -40,7 +89,7 @@ export function PartnerAdCarousel({
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--gold-soft)] text-[var(--gold-accent)]">
-              {current.badgeText || 'PARCEIRO'}
+              {current.badgeText || 'ANÚNCIO'}
             </span>
             <span className="text-xs font-medium text-[var(--text-secondary)]">
               {current.partnerName}
@@ -55,7 +104,7 @@ export function PartnerAdCarousel({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+      <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
         {activeAds.length > 1 && (
           <div className="flex items-center gap-1 mr-1">
             <button
@@ -75,6 +124,16 @@ export function PartnerAdCarousel({
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
+        )}
+        {onOpenSubscription && (
+          <button
+            type="button"
+            onClick={onOpenSubscription}
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--gold-accent)] hover:border-[var(--gold-accent)]/50 transition cursor-pointer"
+          >
+            <Crown className="w-3 h-3 text-[var(--gold-accent)]" />
+            <span>Sem anúncios</span>
+          </button>
         )}
         {safeHref && (
           <a

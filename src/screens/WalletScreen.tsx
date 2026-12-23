@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -50,6 +50,7 @@ export function WalletScreen({
   coinExchangeRates = DEFAULT_COIN_EXCHANGE_RATES,
   myWinnerRecord,
   pendingCheckoutBanner,
+  initialTab = 'DUELS',
   onBack,
   onCreateDuel,
   onAcceptDuel,
@@ -77,6 +78,7 @@ export function WalletScreen({
     checkoutUrl?: string;
     clientSecret?: string;
   } | null;
+  initialTab?: 'DUELS' | 'WALLET' | 'CLUB';
   onBack: () => void;
   onCreateDuel: (stakeCoins: number, label: string) => Promise<void>;
   onAcceptDuel: (wager: MatchWager) => Promise<void>;
@@ -108,7 +110,11 @@ export function WalletScreen({
 }) {
   const { t } = useI18n();
   // STRICTLY 3 TABS: Duelos, Carteira, Clube (No odds/predictions tab, No coin withdrawal button)
-  const [tab, setTab] = useState<'DUELS' | 'WALLET' | 'CLUB'>('DUELS');
+  const [tab, setTab] = useState<'DUELS' | 'WALLET' | 'CLUB'>(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [duelStake, setDuelStake] = useState(100);
   const [duelLabel, setDuelLabel] = useState('Desafio 5+2 na Arena');
   const [payoutMethod, setPayoutMethod] = useState<PayoutMethod>(wallet?.payoutMethod ?? 'NONE');

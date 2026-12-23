@@ -3,6 +3,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Award,
   Cpu,
+  Crown,
   ShieldCheck,
   Swords,
   Trophy,
@@ -139,6 +140,7 @@ import {
 import { resolveStripeCurrencyForCountry } from './payment/paymentProvider';
 import { GdprConsentModal } from './components/GdprConsentModal';
 import { LeagueCheckoutModal } from './components/LeagueCheckoutModal';
+import { PartnerAdCarousel } from './components/PartnerAdCarousel';
 import { PlayerProfileModal } from './components/PlayerProfileModal';
 import { ToastBanner, ToastMessage } from './components/ToastBanner';
 import { AdminDashboardScreen } from './screens/AdminDashboardScreen';
@@ -201,6 +203,7 @@ export default function App() {
   const [activeOverlay, setActiveOverlay] = useState<
     'NONE' | 'WALLET' | 'MATCH' | 'COMP_DETAIL' | 'PRIVACY' | 'EDIT_PROFILE'
   >('NONE');
+  const [walletInitialTab, setWalletInitialTab] = useState<'DUELS' | 'WALLET' | 'CLUB'>('DUELS');
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string | null>(null);
   const [inspectedPlayer, setInspectedPlayer] = useState<PlayerProfile | null>(null);
@@ -909,6 +912,19 @@ export default function App() {
     setActiveTab(tab);
   }
 
+  function openWalletScreen(tab: 'DUELS' | 'WALLET' | 'CLUB' = 'DUELS') {
+    setWalletInitialTab(tab);
+    setActiveOverlay('WALLET');
+  }
+
+  function openSubscriptionScreen() {
+    openWalletScreen('CLUB');
+  }
+
+  const hasActiveSubscription =
+    subscription?.status === 'ACTIVE' &&
+    (subscription.expiresAtMs === 0 || subscription.expiresAtMs > Date.now());
+
   return (
     <div className="min-h-screen bg-[var(--bg-obsidian)] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar Rail */}
@@ -951,15 +967,35 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveOverlay('WALLET')}
+              onClick={() => openWalletScreen('DUELS')}
               className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeOverlay === 'WALLET'
+                activeOverlay === 'WALLET' && walletInitialTab !== 'CLUB'
                   ? 'bg-[var(--gold-accent)] text-[#111318]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--surface-variant)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Wallet className="w-4 h-4" />
               <span>{t('navWallet')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openSubscriptionScreen}
+              className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeOverlay === 'WALLET' && walletInitialTab === 'CLUB'
+                  ? 'bg-[var(--gold-accent)] text-[#111318]'
+                  : 'border border-[var(--gold-accent)]/35 bg-[var(--gold-soft)] text-[var(--gold-accent)] hover:opacity-90'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Crown className="w-4 h-4" />
+                <span>Assinatura</span>
+              </span>
+              {hasActiveSubscription && (
+                <span className="text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/20">
+                  VIP
+                </span>
+              )}
             </button>
           </nav>
         </div>
@@ -1174,6 +1210,7 @@ export default function App() {
             coinExchangeRates={coinExchangeRates}
             myWinnerRecord={myWinnerRecord}
             pendingCheckoutBanner={pendingStripeCheckout}
+            initialTab={walletInitialTab}
             onBack={() => setActiveOverlay('NONE')}
             onCreateDuel={async (stake, label) => {
               try {
@@ -1469,7 +1506,8 @@ export default function App() {
               setActiveMatchId(matchId);
               setActiveOverlay('MATCH');
             }}
-            onOpenWallet={() => setActiveOverlay('WALLET')}
+            onOpenWallet={() => openWalletScreen('DUELS')}
+            onOpenSubscription={openSubscriptionScreen}
             onOpenCompetitions={() => selectNavTab('COMPETITIONS')}
             onOpenOfflineTraining={() => selectNavTab('TRAINING')}
             onRespondNotification={async (notifId, status) => {
@@ -1485,6 +1523,19 @@ export default function App() {
             onSignOut={handleSignOut}
           />
         )}
+
+        {/* Free-tier Ads across non-Arena screens (hidden automatically for active Clube VIP subscribers and during live matches) */}
+        {activeOverlay !== 'MATCH' &&
+          !(activeOverlay === 'NONE' && activeTab === 'ARENA') &&
+          !(activeOverlay === 'WALLET' && walletInitialTab === 'CLUB') && (
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2">
+              <PartnerAdCarousel
+                ads={partnerAds}
+                subscription={subscription}
+                onOpenSubscription={openSubscriptionScreen}
+              />
+            </div>
+          )}
 
         <footer className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-4 mt-4 border-t border-[var(--border-subtle)]/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
           <div>
@@ -1525,7 +1576,7 @@ export default function App() {
       </main>
 
       {/* Mobile & Tablet Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-charcoal)]/95 backdrop-blur-md px-2 py-1.5 flex items-center justify-around">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-charcoal)]/95 backdrop-blur-md px-1.5 py-1.5 flex items-center justify-around">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeOverlay === 'NONE' && activeTab === item.id;
@@ -1534,7 +1585,7 @@ export default function App() {
               key={item.id}
               type="button"
               onClick={() => selectNavTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-bold cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold cursor-pointer ${
                 active ? 'text-[var(--gold-accent)]' : 'text-[var(--text-secondary)]'
               }`}
             >
@@ -1543,6 +1594,18 @@ export default function App() {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={openSubscriptionScreen}
+          className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[10px] font-bold cursor-pointer ${
+            activeOverlay === 'WALLET' && walletInitialTab === 'CLUB'
+              ? 'text-[var(--gold-accent)]'
+              : 'text-[var(--gold-accent)]/85'
+          }`}
+        >
+          <Crown className="w-5 h-5" />
+          <span>Assinar</span>
+        </button>
       </nav>
 
       {/* Shared Modals */}

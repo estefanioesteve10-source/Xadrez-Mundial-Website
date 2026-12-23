@@ -15,7 +15,8 @@ import {
   writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
-import { BOOTSTRAP_ADMIN_EMAILS, db } from '../firebase/config';
+import { BOOTSTRAP_ADMIN_EMAILS, SUPPORT_EMAIL, db } from '../firebase/config';
+import { saveCachedContactEmail } from './localStore';
 import { INITIAL_FEN } from '../chess/engine';
 import { findCountryByCode } from './countries';
 import {
@@ -855,6 +856,22 @@ export function observeCoinExchangeRates(
         : { ...DEFAULT_COIN_EXCHANGE_RATES };
       setDynamicCoinExchangeRates(rates);
       onData(rates);
+    },
+    (err) => onError?.(err)
+  );
+}
+
+export function observeContactEmail(
+  onData: (email: string) => void,
+  onError?: (err: unknown) => void
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'platformConfig', 'contact_support'),
+    (snap) => {
+      const raw = snap.exists() ? asStr(snap.data().localAccountHolder, '').trim() : '';
+      const resolved = raw && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw) ? raw : SUPPORT_EMAIL;
+      saveCachedContactEmail(resolved);
+      onData(resolved);
     },
     (err) => onError?.(err)
   );
@@ -3502,6 +3519,31 @@ export async function savePlatformConfig(cfg: PlatformConfig, adminUid: string):
     updatedBy: adminUid,
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function saveContactEmail(email: string, adminUid: string): Promise<string> {
+  const clean = email.trim().slice(0, 80);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    throw new Error('Informe um e-mail de contacto válido (ex.: suporte@seudominio.com).');
+  }
+  await setDoc(doc(db, 'platformConfig', 'contact_support'), {
+    duelFeePercent: 0,
+    bronzePriceEur: 1,
+    bronzeMonthlyCoins: 100,
+    silverPriceEur: 1,
+    silverMonthlyCoins: 100,
+    goldPriceEur: 1,
+    goldMonthlyCoins: 100,
+    ibanEnabled: false,
+    multicaixaExpressEnabled: false,
+    localAccountHolder: clean,
+    localBankIban: '',
+    localMulticaixaNumber: '',
+    updatedBy: adminUid,
+    updatedAt: serverTimestamp(),
+  });
+  saveCachedContactEmail(clean);
+  return clean;
 }
 
 export async function createPartnerAd(params: {

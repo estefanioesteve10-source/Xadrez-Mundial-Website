@@ -13,11 +13,13 @@ import { APP_PACKAGE_ID, SUPPORT_EMAIL } from '../firebase/config';
 
 export function PrivacyAndAboutScreen({
   onBack,
+  contactEmail = SUPPORT_EMAIL,
   isLoggedIn = false,
   deletingAccount = false,
   onDeleteAccount,
 }: {
   onBack: () => void;
+  contactEmail?: string;
   isLoggedIn?: boolean;
   deletingAccount?: boolean;
   onDeleteAccount?: () => Promise<void> | void;
@@ -130,10 +132,10 @@ export function PrivacyAndAboutScreen({
           Dúvidas, solicitações de privacidade, correção ou exclusão de dados podem ser enviadas
           para{' '}
           <a
-            href={`mailto:${SUPPORT_EMAIL}`}
+            href={`mailto:${contactEmail}`}
             className="text-[var(--gold-accent)] font-semibold hover:underline"
           >
-            {SUPPORT_EMAIL}
+            {contactEmail}
           </a>
           .
         </p>

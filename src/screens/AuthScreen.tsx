@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 export function AuthScreen({
   loading,
   theme,
+  contactEmail = SUPPORT_EMAIL,
   onChangeTheme,
   onSignInGoogle,
   onOpenOfflineTraining,
@@ -15,6 +16,7 @@ export function AuthScreen({
 }: {
   loading: boolean;
   theme: ThemePreference;
+  contactEmail?: string;
   onChangeTheme: (t: ThemePreference) => void;
   onSignInGoogle: () => void;
   onOpenOfflineTraining: () => void;
@@ -163,10 +165,10 @@ export function AuthScreen({
             Excluir Conta e Dados
           </a>
           <a
-            href={`mailto:${SUPPORT_EMAIL}`}
+            href={`mailto:${contactEmail}`}
             className="hover:text-[var(--gold-accent)] hover:underline transition"
           >
-            {SUPPORT_EMAIL}
+            {contactEmail}
           </a>
         </div>
       </footer>

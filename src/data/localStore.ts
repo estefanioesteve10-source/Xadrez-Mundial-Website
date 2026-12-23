@@ -7,6 +7,7 @@ const SOLVED_PUZZLES_KEY = 'xadrez_mundial_solved_puzzles_v1';
 const SOUND_MUTE_KEY = 'xadrez_mundial_sound_muted_v1';
 const OFFLINE_SAVE_KEY = 'xadrez_mundial_offline_game_v1';
 const PROCESSED_MATCHES_PREFIX = 'xadrez_mundial_processed_matches_v1_';
+const CONTACT_EMAIL_KEY = 'xadrez_mundial_contact_email_v1';
 
 export function getStoredTheme(): ThemePreference {
   try {
@@ -152,6 +153,29 @@ export function addProcessedMatchIds(uid: string, ids: string[]): void {
       `${PROCESSED_MATCHES_PREFIX}${uid}`,
       JSON.stringify(Array.from(merged).slice(-500))
     );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getCachedContactEmail(fallback: string): string {
+  try {
+    const raw = (localStorage.getItem(CONTACT_EMAIL_KEY) || '').trim();
+    if (raw && raw.includes('@')) return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+export function saveCachedContactEmail(email: string): void {
+  try {
+    const clean = email.trim();
+    if (clean) {
+      localStorage.setItem(CONTACT_EMAIL_KEY, clean);
+    } else {
+      localStorage.removeItem(CONTACT_EMAIL_KEY);
+    }
   } catch {
     // ignore storage errors
   }

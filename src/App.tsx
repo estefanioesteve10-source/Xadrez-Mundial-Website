@@ -42,6 +42,7 @@ import {
 } from './data/models';
 import {
   addProcessedMatchIds,
+  getCachedContactEmail,
   getGdprAccepted,
   getProcessedMatchIds,
   getStoredTheme,
@@ -85,6 +86,7 @@ import {
   observeAllPlayers,
   observeCoinExchangeRates,
   observeCompetitions,
+  observeContactEmail,
   observeFriendships,
   observeLeagueWinners,
   observeMatches,
@@ -113,6 +115,7 @@ import {
   respondFriendRequest,
   respondLeagueNotification,
   saveCoinExchangeRates,
+  saveContactEmail,
   savePlatformConfig,
   saveWalletPayoutConfig,
   sendCompetitionChatMessage,
@@ -184,6 +187,9 @@ export default function App() {
   const [platformConfig, setPlatformConfig] = useState<PlatformConfig>(DEFAULT_PLATFORM_CONFIG);
   const [coinExchangeRates, setCoinExchangeRates] = useState<CoinExchangeRates>(
     DEFAULT_COIN_EXCHANGE_RATES
+  );
+  const [contactEmail, setContactEmail] = useState<string>(() =>
+    getCachedContactEmail(SUPPORT_EMAIL)
   );
   const [subscription, setSubscription] = useState<ClubSubscription | null>(null);
   const [partnerAds, setPartnerAds] = useState<PartnerAd[]>([]);
@@ -302,6 +308,7 @@ export default function App() {
       observeMyNotifications(user.uid, setNotifications),
       observePlatformConfig(setPlatformConfig),
       observeCoinExchangeRates(setCoinExchangeRates),
+      observeContactEmail(setContactEmail),
       observeSubscription(user.uid, setSubscription),
       observePartnerAds(setPartnerAds),
     ];
@@ -609,11 +616,15 @@ export default function App() {
         {guestRoute === 'OFFLINE' ? (
           <OfflineTrainingScreen showBackButton onBack={() => setGuestRoute('AUTH')} />
         ) : guestRoute === 'PRIVACY' ? (
-          <PrivacyAndAboutScreen onBack={() => setGuestRoute('AUTH')} />
+          <PrivacyAndAboutScreen
+            onBack={() => setGuestRoute('AUTH')}
+            contactEmail={contactEmail}
+          />
         ) : (
           <AuthScreen
             loading={authLoading}
             theme={theme}
+            contactEmail={contactEmail}
             onChangeTheme={setTheme}
             onSignInGoogle={handleGoogleSignIn}
             onOpenOfflineTraining={() => setGuestRoute('OFFLINE')}
@@ -695,6 +706,7 @@ export default function App() {
           archives={monthlyArchives}
           platformConfig={platformConfig}
           coinExchangeRates={coinExchangeRates}
+          contactEmail={contactEmail}
           partnerAds={partnerAds}
           winners={winners}
           revenueEntries={revenueEntries}
@@ -834,6 +846,15 @@ export default function App() {
             try {
               await saveCoinExchangeRates(rates, user.uid);
               showToast('Câmbio de moedas (EUR/USD/BRL/AOA) atualizado!', 'success');
+            } catch (e) {
+              showToast(mapFirebaseError(e), 'error');
+            }
+          }}
+          onSaveContactEmail={async (email) => {
+            try {
+              const saved = await saveContactEmail(email, user.uid);
+              setContactEmail(saved);
+              showToast(`E-mail de contacto atualizado para ${saved}!`, 'success');
             } catch (e) {
               showToast(mapFirebaseError(e), 'error');
             }
@@ -994,6 +1015,7 @@ export default function App() {
         {activeOverlay === 'PRIVACY' ? (
           <PrivacyAndAboutScreen
             onBack={() => setActiveOverlay('NONE')}
+            contactEmail={contactEmail}
             isLoggedIn
             deletingAccount={deletingAccount}
             onDeleteAccount={handleDeleteAccount}
@@ -1493,10 +1515,10 @@ export default function App() {
               Excluir Conta e Dados
             </a>
             <a
-              href={`mailto:${SUPPORT_EMAIL}`}
+              href={`mailto:${contactEmail}`}
               className="hover:text-[var(--gold-accent)] hover:underline"
             >
-              {SUPPORT_EMAIL}
+              {contactEmail}
             </a>
           </div>
         </footer>

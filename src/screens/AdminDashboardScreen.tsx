@@ -9,6 +9,7 @@ import {
   Edit3,
   Eye,
   GitBranch,
+  Mail,
   Megaphone,
   Plus,
   Send,
@@ -84,6 +85,7 @@ export function AdminDashboardScreen({
   archives,
   platformConfig,
   coinExchangeRates = DEFAULT_COIN_EXCHANGE_RATES,
+  contactEmail = '',
   partnerAds,
   winners,
   revenueEntries,
@@ -100,6 +102,7 @@ export function AdminDashboardScreen({
   onReviewPayment,
   onSavePlatformConfig,
   onSaveCoinExchangeRates,
+  onSaveContactEmail,
   onCreateAd,
   onToggleAd,
   onDeleteAd,
@@ -112,6 +115,7 @@ export function AdminDashboardScreen({
   archives: MonthlyRankingArchive[];
   platformConfig: PlatformConfig;
   coinExchangeRates?: CoinExchangeRates;
+  contactEmail?: string;
   partnerAds: PartnerAd[];
   winners: LeagueWinnerRecord[];
   revenueEntries: PlatformRevenueEntry[];
@@ -191,6 +195,7 @@ export function AdminDashboardScreen({
   ) => Promise<void>;
   onSavePlatformConfig: (cfg: PlatformConfig) => Promise<void>;
   onSaveCoinExchangeRates?: (rates: CoinExchangeRates) => Promise<void>;
+  onSaveContactEmail?: (email: string) => Promise<void>;
   onCreateAd: (ad: {
     partnerName: string;
     title: string;
@@ -327,6 +332,7 @@ export function AdminDashboardScreen({
   // Config edit state
   const [cfgDraft, setCfgDraft] = useState<PlatformConfig>(platformConfig);
   const [ratesDraft, setRatesDraft] = useState<CoinExchangeRates>(coinExchangeRates);
+  const [contactEmailDraft, setContactEmailDraft] = useState<string>(contactEmail);
   const [syncCoinParity, setSyncCoinParity] = useState(true);
   const [marketFx, setMarketFx] = useState<MarketFxPerEur>(DEFAULT_MARKET_FX_PER_EUR);
   const [fxStatusNote, setFxStatusNote] = useState('');
@@ -338,6 +344,10 @@ export function AdminDashboardScreen({
   useEffect(() => {
     setRatesDraft(coinExchangeRates);
   }, [coinExchangeRates]);
+
+  useEffect(() => {
+    setContactEmailDraft(contactEmail);
+  }, [contactEmail]);
 
   function handleCoinRateChange(
     currency: 'EUR' | 'USD' | 'BRL' | 'AOA1K',
@@ -1736,6 +1746,40 @@ export function AdminDashboardScreen({
             >
               Salvar Configurações & Planos
             </button>
+
+            {/* Official Support / Contact Email (Admin Configurable) */}
+            {onSaveContactEmail && (
+              <div className="pt-4 border-t border-[var(--border-subtle)]/70 space-y-2.5">
+                <div>
+                  <h3 className="font-display text-sm font-bold text-[var(--gold-accent)] flex items-center gap-1.5">
+                    <Mail className="w-4 h-4" />
+                    <span>E-mail Oficial de Contacto & Suporte (LGPD / GDPR)</span>
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    Exibido no rodapé do site, na tela de login e na página de Privacidade &amp;
+                    Exclusão de Conta para todos os jogadores.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    type="email"
+                    maxLength={80}
+                    value={contactEmailDraft}
+                    onChange={(e) => setContactEmailDraft(e.target.value)}
+                    placeholder="suporte@seudominio.com"
+                    className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-variant)] px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--gold-accent)]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !contactEmailDraft.trim()}
+                    onClick={() => runBusy(() => onSaveContactEmail(contactEmailDraft))}
+                    className="px-4 py-2 rounded-xl bg-[var(--gold-accent)] text-[#111318] text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    Salvar E-mail de Contacto
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Official Arena Coin Exchange Rates (EUR, USD, BRL, AOA) */}
             <div className="pt-4 border-t border-[var(--border-subtle)]/70 space-y-3">

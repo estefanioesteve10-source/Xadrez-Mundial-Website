@@ -75,7 +75,8 @@ type AdminTab =
   | 'RANKING'
   | 'PRIZES'
   | 'FINANCE'
-  | 'ADS';
+  | 'ADS'
+  | 'CONTACT';
 
 export function AdminDashboardScreen({
   adminUid,
@@ -545,7 +546,7 @@ export function AdminDashboardScreen({
         </button>
       </header>
 
-      {/* 7 Admin Tabs */}
+      {/* 8 Admin Tabs */}
       <nav className="flex flex-wrap gap-2">
         {[
           { id: 'LEAGUES', label: 'Ligas', icon: Trophy },
@@ -555,6 +556,7 @@ export function AdminDashboardScreen({
           { id: 'PRIZES', label: `Prêmios (${winners.length})`, icon: Crown },
           { id: 'FINANCE', label: 'Financeiro', icon: Settings },
           { id: 'ADS', label: `Anúncios (${partnerAds.length})`, icon: Megaphone },
+          { id: 'CONTACT', label: 'Contacto', icon: Mail },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -2053,6 +2055,67 @@ export function AdminDashboardScreen({
             ))}
           </section>
         </div>
+      )}
+
+      {/* TAB 8: CONTACT EMAIL */}
+      {tab === 'CONTACT' && (
+        <section className="max-w-2xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-charcoal)] p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--gold-soft)] text-[var(--gold-accent)] flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display text-base font-bold text-[var(--gold-accent)]">
+                E-mail Oficial de Contacto & Suporte (LGPD / GDPR)
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Defina ou altere o e-mail exibido no rodapé do site, tela de login e página de
+                Privacidade &amp; Exclusão de Conta.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-variant)]/60 p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[var(--text-secondary)]">E-mail ativo atualmente:</span>
+            <span className="font-semibold text-[var(--gold-accent)]">
+              {contactEmail || 'Não configurado'}
+            </span>
+          </div>
+
+          {onSaveContactEmail && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!contactEmailDraft.trim()) return;
+                runBusy(() => onSaveContactEmail(contactEmailDraft));
+              }}
+              className="space-y-3"
+            >
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
+                  Novo e-mail de contacto
+                </label>
+                <input
+                  type="email"
+                  required
+                  maxLength={80}
+                  value={contactEmailDraft}
+                  onChange={(e) => setContactEmailDraft(e.target.value)}
+                  placeholder="ex.: suporte@seudominio.com"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-variant)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--gold-accent)]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy || !contactEmailDraft.trim()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--gold-accent)] text-[#111318] text-xs font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                <Mail className="w-4 h-4" />
+                <span>Salvar E-mail de Contacto</span>
+              </button>
+            </form>
+          )}
+        </section>
       )}
 
       {/* Proof Image Modal */}
